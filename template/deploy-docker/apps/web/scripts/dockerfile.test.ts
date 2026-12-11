@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 /**
  * The image (Dockerfile) runs `bun install` before copying the whole repo, and Bun applies
  * `patchedDependencies` during that install. A patch the Dockerfile hasn't copied by then fails every
- * image build, and CI usually builds the image only on main, so no pull request turns red 
+ * image build, and CI usually builds the image only on main, so no pull request turns red
  * 2026-11-23: nothing deployed for a day). When you add a patch, add `COPY patches ./patches` before
  * the install; this test fails until you do.
  */

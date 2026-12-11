@@ -1,6 +1,6 @@
 /**
  * Cloudflare cache purges for this site's zone (CLOUDFLARE_ZONE_ID, with a token allowed only
- * "Zone → Cache Purge" on that zone: CLOUDFLARE_PURGE_TOKEN). Purge only what changed 
+ * "Zone → Cache Purge" on that zone: CLOUDFLARE_PURGE_TOKEN). Purge only what changed
  * 2026-11-14): pages by Cache-Tag, public files by URL. A failure is logged and never fatal: the edge
  * copy then expires on its own TTL.
  */

@@ -7,7 +7,15 @@
       "entry": ["scripts/*.ts"]
     },
     "apps/web": {
-      "entry": ["src/client.tsx", "src/server.ts", "scripts/*.ts", "src/components/AdSlot.tsx", "src/components/Pagination.tsx", "src/components/ScrollRow.tsx", "src/components/LinkCard.tsx"]
+      "entry": [
+        "src/client.tsx",
+        "src/server.ts",
+        "scripts/*.ts",
+        "src/components/AdSlot.tsx",
+        "src/components/Pagination.tsx",
+        "src/components/ScrollRow.tsx",
+        "src/components/LinkCard.tsx"
+      ]
     },
     "packages/core": {}
   }

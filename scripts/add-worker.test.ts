@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test'
 import { CI_JOB, withWorkerRule } from './add-worker'
 
 test('rewrites the template\'s "add the Worker" rule', () => {
-  const rules = "- **Jobs:** croner.\n- **Third-party data never goes out from the server's IP.** Before the app calls…\n- **Deploys:** CI.\n"
+  const rules =
+    "- **Jobs:** croner.\n- **Third-party data never goes out from the server's IP.** Before the app calls…\n- **Deploys:** CI.\n"
   const updated = withWorkerRule(rules)
   expect(updated).toContain("- **Third-party data and Cloudflare's services go through the Worker**")
   expect(updated).not.toContain('Before the app calls')

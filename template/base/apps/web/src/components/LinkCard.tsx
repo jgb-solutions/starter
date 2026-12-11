@@ -1,7 +1,7 @@
 import type * as React from 'react'
 
 /**
- * A list item that links to a page, where the whole item is one link, image included 
+ * A list item that links to a page, where the whole item is one link, image included
  * 2026-11-13: "Links should cover thumbnails too"). Put the link in the card's heading
  * (`<h3><Link to=…>Name</Link></h3>`): its ::after stretches over the whole card (`.link-card` in
  * styles/globals.css), so a click anywhere opens it, and screen readers hear one link named by the

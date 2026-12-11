@@ -1,6 +1,6 @@
 /**
  * Fails when the JavaScript sent to browsers grows past its budget. It builds the app itself first,
- * with the stand-in build settings below, so a laptop and CI measure the same bundle 
+ * with the stand-in build settings below, so a laptop and CI measure the same bundle
  * 2026-11-22): run `bun run check:bundle`, here and in CI, and quote only its numbers. Sizes are
  * gzipped, like what visitors download. Three limits:
  *
