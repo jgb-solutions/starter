@@ -1,0 +1,34 @@
+name: Bun canary
+
+# Early warning for the next Bun release: once a week, the starter's tests, its types and the Bun stack's
+# checks on Bun canary. It blocks nothing: a red run is a heads-up to fix the template before the release,
+# with the lesson in template/base/docs/LESSONS.md. One light job: no browser tests, no Expo app, no
+# Cloudflare stack (Bun's changes show up first in tests, types and the Bun stack's build).
+on:
+  schedule:
+    - cron: '27 6 * * 3'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: canary
+      - run: bun --revision
+      # bun install, not bun ci: canary may write the lockfile differently, which is not what this run checks.
+      - run: bun install
+      - run: bun run test
+      - run: bun check
+      - run: bun scripts/check-variants.ts bun --skip-e2e --skip-mobile
+        timeout-minutes: 20
