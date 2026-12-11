@@ -7,7 +7,7 @@
       "entry": ["scripts/*.ts"]
     },
     "apps/web": {
-      "entry": ["src/client.tsx", "scripts/*.ts", "src/components/AdSlot.tsx", "src/components/Pagination.tsx", "cloudflare.config.ts"]
+      "entry": ["src/client.tsx", "scripts/*.ts", "src/components/AdSlot.tsx", "src/components/Pagination.tsx", "src/components/ScrollRow.tsx", "src/components/LinkCard.tsx", "cloudflare.config.ts"]
     },
     "packages/core": {}
   }

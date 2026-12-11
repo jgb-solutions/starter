@@ -13,7 +13,9 @@
         "src/platform/*.ts",
         "scripts/*.ts",
         "src/components/AdSlot.tsx",
-        "src/components/Pagination.tsx"
+        "src/components/Pagination.tsx",
+        "src/components/ScrollRow.tsx",
+        "src/components/LinkCard.tsx"
       ]
     },
     "packages/core": {}
