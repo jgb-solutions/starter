@@ -1,0 +1,5 @@
+# No `[run] bun = true` here ("Migrate now, Node for cf"): cf and Vite (with
+# @cloudflare/vite-plugin 2) load cloudflare.config.ts through Node's module hooks, which Bun doesn't
+# have yet, so they run on Node 26 (.nvmrc at the repo root) through their own shebangs. Tests
+# and types stay on Bun (`bun test`, `bun check`); `bun run check:runtime` allows only `cf` and `vite`
+# without `bun`.

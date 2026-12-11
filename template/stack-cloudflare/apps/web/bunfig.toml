@@ -1,0 +1,10 @@
+# No `[run] bun = true` on TanStack-on-Cloudflare ("Migrate now, Node for cf"): cf and
+# Vite (with @cloudflare/vite-plugin 2) load cloudflare.config.ts through Node's module hooks, which Bun
+# doesn't have yet, so they run on Node 26 (.nvmrc) through their own shebangs. Every other tool
+# still runs on Bun: package.json scripts start them with `bun --bun`, and `bun run check:runtime`
+# allows only `cf` and `vite` without it (docs/CLOUDFLARE.md, "Why cf runs on Node").
+
+[test]
+# Playwright's specs run with `bun run test:e2e`, not `bun test`.
+# The 20 s time limit per test is on the package.json script (`bun test --timeout 20000`): Bun 1.4.5 ignores `timeout` here.
+pathIgnorePatterns = ["e2e/**", "node_modules/**"]

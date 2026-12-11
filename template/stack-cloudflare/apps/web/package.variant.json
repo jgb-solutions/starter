@@ -1,0 +1,17 @@
+{
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "preview": "vite preview",
+    "deploy": "cf deploy",
+    "cf-typegen": "cf workers types",
+    "typecheck": "cf workers types --quiet && bun check"
+  },
+  "dependencies": {
+    "@sentry/cloudflare": "11.23.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.1",
+    "cf": "1.0.0"
+  }
+}

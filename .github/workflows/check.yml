@@ -1,0 +1,68 @@
+name: Check variants
+
+# Changes that can't affect a generated project skip the checks: Markdown anywhere (READMEs,
+# CLAUDE.md, docs, lessons, skills), docs/ folders, .gitignore. Code, config and data under
+# template/ or scripts/ always run them.
+#
+# To save CI minutes, pull requests run it once they are ready (drafts skip it), and main is not
+# checked again on push: the PR's run already covered that tree. A weekly run and the Actions
+# tab's "Run workflow" button keep main honest (all add-ons run nightly in nightly.yml).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**/*.md', '**/docs/**', '.gitignore', 'LICENSE']
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+
+# A newer push to the same pull request cancels the run still going; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Jobs run on GitHub-hosted runners (free for public repositories).
+jobs:
+  variant:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    # A 60-minute safety net. The project check below has the real limit.
+    timeout-minutes: 60
+    # Each stack in two jobs at once (fast pipelines, 2026-12-08): "core" checks the project with search,
+    # the Worker and the Expo app on top; "admin" checks it with accounts and /admin, browser tests included.
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cloudflare, bun]
+        part: [core, admin]
+        # The Bun stack's production image, built from a new project's Dockerfile.
+        include:
+          - variant: bun
+            part: image
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # Expo's CLI (mobile check) needs Node.js 22.13 or newer.
+      - if: matrix.part != 'image'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: matrix.part == 'image'
+        uses: docker/setup-buildx-action@v3
+      - run: bun ci
+      # Known vulnerabilities (high and critical) in any installed package fail the build.
+      - run: bun run audit
+      - run: bun run format:check
+      # The repo's own scripts: types (bun check) and create.ts's stack rules (scripts/lib/stacks.test.ts).
+      - run: bun run typecheck
+      - run: bun run test
+      # The browser must match the template's @playwright/test, so read the version from there.
+      - id: pw
+        if: matrix.part != 'image'
+        run: echo "version=$(bun -p "require('./template/base/apps/web/package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+      # Browsers and, on GitHub's runners, their OS packages, from caches (.github/actions/playwright).
+      - if: matrix.part != 'image'
+        uses: ./.github/actions/playwright
+        with:
+          version: ${{ steps.pw.outputs.version }}
+      - run: bun scripts/check-variants.ts ${{ matrix.variant }} ${{ matrix.part == 'admin' && '--admin-only' || matrix.part == 'image' && '--image-only' || '--skip-admin' }}
+        timeout-minutes: 12

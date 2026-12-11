@@ -1,0 +1,53 @@
+name: Playwright browsers
+description: >-
+  Chromium and WebKit for the browser tests, from caches. The browsers are cached per OS and Playwright
+  version. On GitHub's runners the OS packages they need are downloaded once and cached too: the Ubuntu
+  mirror once took 18 minutes for those 176 MB; from the cache they install in seconds. The starter
+  keeps two identical copies of this file (.github/actions/playwright and
+  template/base/.github/actions/playwright; scripts/lib/checks.test.ts).
+inputs:
+  version:
+    description: The Playwright version (the project's @playwright/test), so the browsers match it.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: browsers
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.environment }}-${{ inputs.version }}
+    - if: steps.browsers.outputs.cache-hit != 'true'
+      shell: bash
+      run: bunx playwright@${{ inputs.version }} install chromium webkit
+
+    # GitHub's runners only: apt keeps its downloads in a folder the cache can save, keyed by the runner
+    # image, so a new image reuses every package that didn't change.
+    - if: runner.environment == 'github-hosted'
+      id: apt
+      shell: bash
+      run: |
+        dir="$HOME/.cache/apt-archives"
+        mkdir -p "$dir/partial"
+        printf 'Dir::Cache::Archives "%s";\nAPT::Keep-Downloaded-Packages "true";\n' "$dir" | sudo tee /etc/apt/apt.conf.d/99-ci-archives >/dev/null
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+        echo "key=apt-playwright-${ImageOS}-${ImageVersion}-${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+        echo "prefix=apt-playwright-${ImageOS}-" >> "$GITHUB_OUTPUT"
+    - if: runner.environment == 'github-hosted'
+      id: debs
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ steps.apt.outputs.dir }}
+        key: ${{ steps.apt.outputs.key }}
+        restore-keys: ${{ steps.apt.outputs.prefix }}
+    - if: runner.environment == 'github-hosted'
+      shell: bash
+      run: |
+        bunx playwright@${{ inputs.version }} install-deps chromium webkit
+        sudo chown -R "$(id -u):$(id -g)" "${{ steps.apt.outputs.dir }}"
+        echo "Cached OS packages: $(du -sh "${{ steps.apt.outputs.dir }}" | cut -f1)"
+    - if: runner.environment == 'github-hosted' && steps.debs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ steps.apt.outputs.dir }}
+        key: ${{ steps.apt.outputs.key }}

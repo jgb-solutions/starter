@@ -1,0 +1,46 @@
+# dependencies
+node_modules
+
+# build output
+.output
+.nitro
+.tanstack
+.cloudflare
+.wrangler
+dist
+tsconfig.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# credentials
+*.pem
+
+# misc
+.DS_Store
+*.log
+
+# local dev databases
+.pglite
+
+# Playwright
+test-results
+playwright-report
+blob-report
+
+# Expo (when apps/mobile is added)
+.expo
+
+# Bun + SQLite variant: dev settings with public values only are committed; secrets go in .env.local
+!.env.development
+
+# build metadata (route-chunks.json)
+dist-meta
+
+# local SQLite files (DATABASE_PATH)
+data
+.e2e

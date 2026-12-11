@@ -1,0 +1,174 @@
+name: CI
+
+# Changes that can't affect the build skip CI: root notes
+# (README, AGENTS, CLAUDE), docs/, branding/, editor and agent settings, .gitignore. Content Markdown
+# under apps/ still runs it (the site builds from it).
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['*.md', 'docs/**', 'branding/**', '.claude/**', '.vscode/**', '.gitignore', 'LICENSE']
+  pull_request:
+    # Drafts skip the jobs below; marking the PR ready runs them.
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['*.md', 'docs/**', 'branding/**', '.claude/**', '.vscode/**', '.gitignore', 'LICENSE']
+
+# Time limits: a job waits for a free runner slot inside its first step, and that wait
+# counts against the job's limit. So each job's limit is a 60-minute safety net, and the real limits sit
+# on the steps that can hang: build 5, browser tests 12, image 15, Worker deploy 5.
+jobs:
+  check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # bun ci: a frozen install that fails if bun.lock and package.json disagree.
+      - run: bun ci
+      # Fails when bun.lock holds two versions of a package that one could serve (fix: bun dedupe).
+      - run: bun dedupe --check
+      # Known vulnerabilities (high and critical) in any installed package fail the build.
+      - run: bun run audit
+      - run: bun run check:runtime
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run check:unused
+      - run: bun run typecheck
+      - run: bun run test
+      # Builds the site with production's stand-in settings, then checks the JavaScript sent to
+      # browsers against its budget (apps/web/scripts/check-bundle-size.ts). The same command as on a Mac.
+      - run: bun run check:bundle
+        working-directory: apps/web
+        timeout-minutes: 5
+
+  e2e:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # bun ci: a frozen install that fails if bun.lock and package.json disagree.
+      - run: bun ci
+      # The browsers must match the project's @playwright/test.
+      - id: pw
+        run: echo "version=$(bun -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        working-directory: apps/web
+      # Browsers and, on GitHub's runners, their OS packages, from caches (.github/actions/playwright).
+      - uses: ./.github/actions/playwright
+        with:
+          version: ${{ steps.pw.outputs.version }}
+      # Self-contained: a fresh local database, no secrets or network needed.
+      - run: bun run test:e2e
+        working-directory: apps/web
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 3
+
+  # The production image (Dockerfile), built at the same time as the checks (so the pipeline is fast):
+  # pull requests build it to prove it builds; main pushes it as :<sha> only. Nothing here deploys: that's
+  # the deploy job below, after every test job passed. Off until you set the repository variable
+  # DOCKERHUB_USERNAME and the secrets DOCKERHUB_TOKEN and DOKPLOY_DEPLOY_HOOK_URL.
+  image:
+    if: vars.DOCKERHUB_USERNAME != '' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/__APP_SLUG__
+      # Pull requests from this repo log in too, so they read the layer cache (a private image needs it).
+      HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: env.HAS_TOKEN == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build (and on main, push :<sha>)
+        uses: docker/build-push-action@v6
+        timeout-minutes: 15
+        with:
+          context: .
+          push: ${{ env.PUSH == 'true' }}
+          # Public, build-time values (see the Dockerfile); empty leaves those features off.
+          build-args: |
+            VITE_CF_ANALYTICS_TOKEN=${{ vars.VITE_CF_ANALYTICS_TOKEN }}
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+            GIT_SHA=${{ github.sha }}
+          # Only this commit's tag: :latest (what Dokploy deploys) moves in the deploy job, once the tests passed.
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          # The layer cache lives next to the image on Docker Hub (a hosted runner starts each job with an
+          # empty BuildKit): every build reads it, main writes it.
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
+
+  # Runs only when every test job and the image passed: a red check or browser test never moves :latest and
+  # never deploys. On main it points :latest at this commit's image (no rebuild), then calls Dokploy's deploy
+  # hook. On pull requests it only says what main would do, so the job graph shows the gate.
+  deploy:
+    needs: [check, e2e, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      LIVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/__APP_SLUG__
+    steps:
+      - name: Dry run (pull request)
+        if: env.LIVE != 'true'
+        run: echo "Checks, browser tests and image passed. On main this moves $IMAGE:latest to :$GITHUB_SHA and calls the deploy hook." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - if: env.LIVE == 'true'
+        uses: actions/checkout@v4
+
+      # Deploy only from main's latest run: if another commit landed on main while this one was checked,
+      # its own run deploys, and this older image must not replace it.
+      - name: Is this main's latest commit?
+        id: latest
+        if: env.LIVE == 'true'
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::notice::main has moved on to $latest: its own run deploys, not this one."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.latest.outputs.go == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - if: steps.latest.outputs.go == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Move :latest to this commit (no rebuild)
+        if: steps.latest.outputs.go == 'true'
+        timeout-minutes: 5
+        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+
+      - name: Deploy (Dokploy pulls :latest)
+        if: steps.latest.outputs.go == 'true'
+        timeout-minutes: 5
+        env:
+          HOOK: ${{ secrets.DOKPLOY_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::DOKPLOY_DEPLOY_HOOK_URL isn't set yet: :latest moved, deploy not triggered."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "Deploy triggered for ${GITHUB_SHA}"

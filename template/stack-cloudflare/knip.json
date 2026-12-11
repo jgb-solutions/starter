@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignore": [".claude/**"],
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/client.tsx", "scripts/*.ts", "src/components/AdSlot.tsx", "src/components/Pagination.tsx", "cloudflare.config.ts"]
+    },
+    "packages/core": {}
+  }
+}

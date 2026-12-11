@@ -1,0 +1,15 @@
+**/node_modules
+**/.output
+**/.e2e
+**/dist
+**/dist-meta
+**/.cloudflare
+**/.wrangler
+**/test-results
+**/playwright-report
+apps/web/data
+# Secrets never go into an image: production settings come from Dokploy's Environment tab.
+**/.env*
+.git
+.claude
+apps/mobile

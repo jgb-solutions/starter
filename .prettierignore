@@ -1,0 +1,8 @@
+bun.lock
+**/routeTree.gen.ts
+**/drizzle/
+**/public/
+template/mobile/apps/mobile/expo-env.d.ts
+# Prettier would turn __PLACEHOLDER__ into **PLACEHOLDER** in Markdown
+template/**/*.md
+**/.claude/skills/

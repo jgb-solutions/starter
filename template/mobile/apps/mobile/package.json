@@ -1,0 +1,39 @@
+{
+  "name": "@__APP_SLUG__/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "typecheck": "bun check",
+    "test": "bun test",
+    "lint": "expo lint"
+  },
+  "dependencies": {
+    "@__APP_SLUG__/core": "workspace:*",
+    "@orpc/tanstack-query": "2.0.0-beta.55",
+    "@tanstack/react-query": "5.108.6",
+    "expo": "~58.1.1",
+    "expo-build-properties": "~58.0.12",
+    "expo-constants": "~58.0.16",
+    "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
+    "expo-router": "~58.0.34",
+    "expo-splash-screen": "~58.0.15",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.3",
+    "bun-types": "catalog:",
+    "eslint": "^9.39.0",
+    "eslint-config-expo": "~58.0.4",
+    "typescript": "~6.0.3"
+  }
+}

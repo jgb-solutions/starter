@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "db:migrate": "bun scripts/migrate.ts"
+  }
+}

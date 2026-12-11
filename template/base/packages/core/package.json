@@ -1,0 +1,24 @@
+{
+  "name": "@__APP_SLUG__/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Code shared by the web app and (when added) the mobile app: site settings, data schemas, the RPC contract and its typed client.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "bun-types": "catalog:",
+    "typescript": "catalog:"
+  },
+  "dependencies": {
+    "@jgb-solutions/kit": "catalog:",
+    "@orpc/client": "catalog:",
+    "@orpc/contract": "catalog:",
+    "zod": "catalog:"
+  }
+}

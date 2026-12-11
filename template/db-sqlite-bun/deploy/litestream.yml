@@ -1,0 +1,16 @@
+# Litestream: streams the SQLite file to S3-compatible storage every 10 s. On your own server it runs as its
+# own Compose app (deploy/litestream.compose.yml); elsewhere as the sidecar in docker-compose.yml.
+# Keys come from that app's .env: LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY (read by
+# Litestream itself), LITESTREAM_ENDPOINT, LITESTREAM_REGION and LITESTREAM_BUCKET.
+# Restore: litestream restore -config /etc/litestream.yml /data/app.sqlite
+dbs:
+  - path: /data/app.sqlite
+    replica:
+      type: s3
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: ${LITESTREAM_REGION}
+      bucket: ${LITESTREAM_BUCKET}
+      path: __APP_SLUG__-prod
+      force-path-style: true
+      sync-interval: 10s
+      retention: 168h

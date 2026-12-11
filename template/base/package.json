@@ -1,0 +1,41 @@
+{
+  "name": "__APP_SLUG__",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {
+      "@jgb-solutions/kit": "0.9.0-beta.9",
+      "@orpc/client": "2.0.0-beta.55",
+      "@orpc/contract": "2.0.0-beta.55",
+      "@orpc/server": "2.0.0-beta.55",
+      "bun-types": "1.4.5",
+      "typescript": "6.0.3",
+      "zod": "4.6.7"
+    }
+  },
+  "overrides": {
+    "ws": "8.23.1"
+  },
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --workspaces --if-present build",
+    "lint": "bun run --workspaces --if-present lint",
+    "typecheck": "bun run --workspaces --if-present typecheck",
+    "test": "bun run --workspaces --if-present test",
+    "test:e2e": "bun run --cwd apps/web test:e2e",
+    "check:unused": "bun --bun knip",
+    "check:runtime": "bun scripts/check-runtime.ts",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check",
+    "postinstall": "bun scripts/sync-skills.ts",
+    "skills:sync": "bun scripts/sync-skills.ts",
+    "audit": "bun audit --audit-level=high"
+  },
+  "devDependencies": {
+    "knip": "6.53.0"
+  }
+}

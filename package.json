@@ -1,0 +1,18 @@
+{
+  "name": "starter",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "audit": "bun audit --audit-level=high",
+    "create": "bun scripts/create.ts",
+    "check:variants": "bun scripts/check-variants.ts",
+    "test": "bun test ./scripts/",
+    "typecheck": "bun check",
+    "format": "bun fmt",
+    "format:check": "bun fmt --check"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}

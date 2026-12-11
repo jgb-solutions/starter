@@ -1,0 +1,27 @@
+{
+  "name": "@__APP_SLUG__/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "__APP_SLUG__-worker: this Bun app's proxy to Cloudflare (its services, and outside data), as the oRPC contract in packages/core/src/worker. Deployed by CI on main.",
+  "scripts": {
+    "dev": "cf dev",
+    "typecheck": "bun check",
+    "test": "bun test",
+    "cf-typegen": "cf workers types",
+    "deploy": "cf deploy"
+  },
+  "dependencies": {
+    "@__APP_SLUG__/core": "workspace:*",
+    "@orpc/server": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.1",
+    "@orpc/client": "catalog:",
+    "bun-types": "catalog:",
+    "cf": "1.0.0",
+    "typescript": "catalog:",
+    "vite": "8.4.1"
+  }
+}

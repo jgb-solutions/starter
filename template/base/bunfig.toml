@@ -1,0 +1,9 @@
+# No [run] bun = true here, on purpose: set at the root, Bun's `node` stays first on PATH for
+# everything a root script starts, and the workspace runner would run apps/mobile's tools (Expo,
+# Metro, eas) on Bun too. Scripts start their tools with `bun --bun` instead; `bun run check:runtime`
+# fails on one that would run on Node.
+[install]
+# Expo/Metro and the web build expect a classic hoisted node_modules layout.
+linker = "hoisted"
+# No minimumReleaseAge: new versions are installed at once. If one breaks
+# something, roll it back (pin the previous version) and report it. bun audit runs in CI.

@@ -1,0 +1,13 @@
+{
+  // Type-checks the repo's own scripts with `bun run typecheck` (bun check). The template has its own configs.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": ["bun"],
+    "skipLibCheck": true
+  },
+  "include": ["scripts/**/*.ts"]
+}

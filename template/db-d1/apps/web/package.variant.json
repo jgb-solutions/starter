@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "dev": "bun scripts/d1-migrate.ts --local && cf dev",
+    "db:migrate:local": "bun scripts/d1-migrate.ts --local",
+    "db:migrate": "bun scripts/d1-migrate.ts"
+  }
+}

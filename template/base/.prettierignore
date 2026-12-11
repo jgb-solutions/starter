@@ -1,0 +1,22 @@
+# generated
+apps/web/src/routeTree.gen.ts
+apps/web/drizzle/
+apps/web/worker-configuration.d.ts
+apps/mobile/expo-env.d.ts
+bun.lock
+# build / test output
+**/.output/
+**/.nitro/
+**/.tanstack/
+**/.cloudflare/
+**/.wrangler/
+**/.expo/
+**/dist/
+**/test-results/
+**/playwright-report/
+**/.pglite/
+apps/web/public/
+apps/mobile/ios/
+apps/mobile/android/
+# AI skills (vendored from their authors, or synced from packages)
+.claude/

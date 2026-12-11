@@ -1,0 +1,49 @@
+# The image without Dokploy: locally (`docker compose up`) or on a standalone server. With Dokploy
+# the web app is a Dokploy Application with start-first rolling deploys instead (apps/web/README.md,
+# "Deploy"), so this file isn't used there. APP_TAG pins a version (a commit SHA); empty means
+# latest. Settings that aren't secret are here; secrets come from .env. A missing optional key turns
+# that feature off instead of stopping the site.
+services:
+  web:
+    image: ${DOCKERHUB_USERNAME:?set DOCKERHUB_USERNAME in .env}/__APP_SLUG__:${APP_TAG:-latest}
+    # Always pull: a deploy must run the image CI just pushed, never a stale local :latest.
+    pull_policy: always
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      REDIS_URL: redis://dragonfly:6379
+    volumes:
+      - /srv/apps/__APP_SLUG__/data:/data
+    depends_on: [dragonfly]
+    # A stop waits this long before killing: the app serves 5 s more, drains and exits 0 within 12 s
+    # (apps/web/src/platform/shutdown.ts). Docker's default 10 s would kill it mid-drain; 25 s as on the live apps.
+    stop_grace_period: 25s
+    # dokploy-network: Traefik, which routes the domain (set in Dokploy) to web:3000.
+    networks: [default, dokploy-network]
+    deploy:
+      resources:
+        limits: { cpus: '1', memory: 512m }
+
+  # Caches, rate limits and queues (apps/web/src/platform/redis.ts), for development and standalone
+  # deploys: with Dokploy, apps can use the server's shared Dragonfly instead (apps/web/README.md). Nothing is
+  # evicted (every cache key gets a TTL, so queues stay), and a snapshot every 5 minutes survives restarts.
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2
+    restart: unless-stopped
+    command:
+      - --maxmemory=256mb
+      - --cache_mode=false
+      - --proactor_threads=1
+      - --dir=/data
+      - --dbfilename=dump
+      - --snapshot_cron=*/5 * * * *
+    ulimits: { memlock: -1 }
+    volumes:
+      - /srv/apps/__APP_SLUG__/dragonfly:/data
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 384m }
+
+networks:
+  dokploy-network:
+    external: true

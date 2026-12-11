@@ -1,0 +1,51 @@
+name: All add-ons
+
+# Each stack with every add-on at once: Bun with the Worker, the Expo app and
+# accounts; Cloudflare with the Expo app and accounts; search on top of both. The full checks,
+# browser tests included, once a day, by hand from the Actions tab, and on a push to main only when
+# the add-on machinery itself changed.
+# Pull requests run each stack with its add-ons one at a time (check.yml). The names and what each
+# one does: scripts/lib/checks.ts.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/add-*.ts'
+      - 'scripts/create.ts'
+      - 'scripts/check-variants.ts'
+      - 'scripts/lib/**'
+      - '.github/workflows/nightly.yml'
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    # A 60-minute safety net. The project check below has the real limit.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [cloudflare-all, bun-all]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      # Expo's CLI (mobile check) needs Node.js 22.13 or newer.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun ci
+      # The browser must match the template's @playwright/test, so read the version from there.
+      - id: pw
+        run: echo "version=$(bun -p "require('./template/base/apps/web/package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+      # Browsers and, on GitHub's runners, their OS packages, from caches (.github/actions/playwright).
+      - uses: ./.github/actions/playwright
+        with:
+          version: ${{ steps.pw.outputs.version }}
+      - run: bun scripts/check-variants.ts ${{ matrix.check }}
+        timeout-minutes: 12

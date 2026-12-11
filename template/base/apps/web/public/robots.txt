@@ -1,0 +1,19 @@
+# SEO tools: they send no visitors.
+# Keep in step with SEO_TOOL_BOTS in packages/core/src/crawlers.ts.
+User-agent: AhrefsBot
+User-agent: AhrefsSiteAudit
+User-agent: SemrushBot
+User-agent: SiteAuditBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: BLEXBot
+User-agent: DataForSeoBot
+User-agent: Barkrowler
+User-agent: serpstatbot
+Disallow: /
+
+# Search engines and everyone else are welcome.
+User-agent: *
+Allow: /
+
+Sitemap: https://example.com/sitemap.xml
