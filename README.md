@@ -131,6 +131,8 @@ bun run check:variants --skip-e2e   # faster, without browser tests
 
 CI runs `cloudflare` and `bun` on every pull request (`.github/workflows/check.yml`, on GitHub-hosted runners), and `cloudflare-all` (mobile + accounts) and `bun-all` (Worker + mobile + accounts) on every push to main and once a day (`nightly.yml`). The names are in `scripts/lib/checks.ts`; the old names still work, with a warning. A full local run is heavy (it builds throwaway projects and runs browser tests); prefer pushing and letting CI run it.
 
+Speed: every project has `bun run bench` (`scripts/bench.ts`, Bun only): tooling times, start to first 200, memory, and requests/s with p50/p99, for two Bun versions or two commits side by side, in alternating rounds, with medians and spreads. Run it on a quiet machine, not in CI: shared runners are too noisy for speed numbers. The **Bun canary** workflow (`.github/workflows/bun-canary.yml`) runs the starter's tests, types and the Bun stack's checks on Bun canary once a week, as an early warning before a Bun release; it blocks nothing.
+
 ## License
 
 [MIT](LICENSE) © JGB Solutions. The sign-in, UI and tooling packages come from [`@jgb-solutions/kit`](https://www.npmjs.com/package/@jgb-solutions/kit) and [`@jgb-solutions/admin`](https://www.npmjs.com/package/@jgb-solutions/admin).

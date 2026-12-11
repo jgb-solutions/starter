@@ -33,7 +33,8 @@
     "format:check": "bun fmt --check",
     "postinstall": "bun scripts/sync-skills.ts",
     "skills:sync": "bun scripts/sync-skills.ts",
-    "audit": "bun audit --audit-level=high"
+    "audit": "bun audit --audit-level=high",
+    "bench": "bun scripts/bench.ts"
   },
   "devDependencies": {
     "knip": "6.53.0"
