@@ -41,10 +41,12 @@ function whenIdle(fn: () => void) {
 }
 
 /**
- * One ad in a box whose size is reserved before anything loads, so the page never jumps (seen in a real app
- * AdSlot): the column's full width, 280 px tall on phones and 250 px from `sm`. The height wins over
- * AdSense's own, which sets the box to 0 px when it has no ad. `format="multiplex"` is the grid at
- * the end of long pages, its space reserved by aspect ratio.
+ * One ad, responsive and full width (AdSense's "Make your ads full-width" advice): `data-ad-format="auto"`
+ * lets AdSense size the ad for the column, and `data-full-width-responsive="true"` lets it span the
+ * whole screen on phones. The box keeps a reserved minimum (280 px on phones, 250 px from `sm`), so the
+ * page doesn't jump while the ad loads, nor when AdSense sets an unfilled slot to 0 px; an ad taller
+ * than that can still grow the box. `format="multiplex"` is the grid at the end of long pages, its
+ * space reserved by aspect ratio.
  *
  * Every page with a slot loads the AdSense script once the page has loaded and the browser is idle,
  * wherever the slot is, so EEA, UK and Swiss visitors get Google's consent message before any ad is
@@ -110,9 +112,11 @@ export function AdSlot({
       ) : (
         <ins
           ref={adRef}
-          className="adsbygoogle block !h-[280px] w-full overflow-hidden rounded-xl bg-white/[0.03] sm:!h-[250px]"
+          className="adsbygoogle block !min-h-[280px] w-full rounded-xl bg-white/[0.03] sm:!min-h-[250px]"
           data-ad-client={ADSENSE.client}
           data-ad-slot={ADSENSE.displaySlot}
+          data-ad-format="auto"
+          data-full-width-responsive="true"
         />
       )}
     </aside>
