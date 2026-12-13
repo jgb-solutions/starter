@@ -274,6 +274,9 @@ What moving two sites to new names and domains taught. The steps: each app's `do
 - **TanStack Router keeps one meta tag per name or property** (`HeadContent`, 1.171.0), so `og:locale:alternate`, which Open Graph repeats once per other language, shipped one tag instead of all of them. The template's `bun patch` (`patches/README.md`) exempts it; `head-tags.test.tsx` and `e2e/seo.spec.ts` fail if an upgrade drops the patch. Re-make it after each TanStack upgrade (2026-12-13).
 
 - **Bun's bundler bakes `process.env.NODE_ENV` in as "development"** unless `define` says otherwise (Bun 1.4.5, `Bun.build` and `bun build --compile`), so a container's `NODE_ENV=production` changes nothing. Keep it a run-time read (`define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV' }`, the template's `compile-options.ts`) and test it by running a compiled binary under both values, not by grepping the bundle (Cinetta, 2026-12-13).
+- **A compiled binary can still need a package's folder on disk.** `__dirname` is fixed to the build machine's path, so a package that reads files beside itself at run time exits in the image with "Cannot find module …/package.json", while a local run passes (the build path exists there). playwright-core reads its `package.json` and `browsers.json` that way: copy its folder into the image at the same path. Only a smoke test inside the real image catches this (Top Facts, 2026-12-13).
+- **Playwright's image tag must match playwright-core exactly.** Each version launches one Chromium build, named in its `browsers.json` (1.64.1 → 1248, 1.65.2 → 1255, 1.66.0 → 1259), and `mcr.microsoft.com/playwright:vX` ships only its own. A routine dependency update moved playwright-core but not the image tag, and every share card failed for four days while `/health` said 200. Guard it three ways: a test that compares the tag with the pinned version, a `/health` that draws a tiny self-test page, and a CI step that draws real cards inside the image before `:latest` moves (Top Facts, 2026-12-13).
+
 
 ## Working agreements
 
@@ -290,6 +293,7 @@ What moving two sites to new names and domains taught. The steps: each app's `do
 
 - **The account's free artifact storage is small, and it can fill up.** Old run artifacts took all of it (1.5 GB had to be deleted; failed-run Playwright reports alone held about 0.8 GB at 7-day retention). Upload artifacts only on failure (`if: failure()`) and keep them 3 days (`retention-days: 3`): long enough to read a report, short enough not to pile up. Delete old artifacts when storage runs low.
 - **Billing stops CI silently.** When the GitHub account's payment fails or the spending limit is reached, every Actions job fails in 2–3 seconds with no log ("The job was not started because recent account payments have failed…", only in the run's annotations: `gh run view <id>`). Nothing can merge until Billing & plans is fixed; keep building on stacked branches and tell the account holder at once.
+- **A rerun can hide a deploy.** A run's latest attempt shows a job as skipped while an earlier attempt already pushed and deployed an image, so `gh run list` and the run page miss it. When dating a regression, check every attempt (`gh run view <id> --attempt 1`) and the registry's tag times (Top Facts, 2026-12-13).
 
 ## Screenshots
 
