@@ -45,7 +45,8 @@ export const fr = defineCatalog<typeof en>()({
     errors:
       'Quand quelque chose ne fonctionne pas, nous enregistrons des détails techniques sur l’erreur, comme la page concernée et le type de navigateur, afin de la corriger. Ces rapports ne contiennent ni votre nom, ni votre compte, ni votre adresse IP, ni vos cookies.',
     languageHeading: 'Langue',
-    language: 'Quand vous choisissez une langue, un cookie la mémorise pendant un an. Il ne contient que le code de la langue.',
+    language:
+      'Un cookie mémorise votre langue pendant un an : celle que vous choisissez, ou celle de votre navigateur quand nous passons à celle-ci. Il ne contient que le code de la langue.',
   },
   messages: {
     notFoundTitle: 'Page introuvable',

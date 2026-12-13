@@ -49,7 +49,8 @@ export const en = {
     errors:
       'When something goes wrong, we record technical details about the error, such as the page it happened on and the type of browser, so we can fix it. These reports don’t include your name, account, IP address or cookies.',
     languageHeading: 'Language',
-    language: 'When you choose a language, a cookie remembers it for a year. It holds only the language code.',
+    language:
+      'A cookie remembers your language for a year: the one you choose, or the one your browser prefers when we switch to it. It holds only the language code.',
   },
   messages: {
     notFoundTitle: 'Page not found',

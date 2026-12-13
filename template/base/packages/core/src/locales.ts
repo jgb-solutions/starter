@@ -19,7 +19,7 @@ export const {
   localizedPath,
   alternates,
   negotiate,
-  suggestLocale,
+  switchTarget,
 } = defineLocales({ locales: ['en', 'fr', 'es'], defaultLocale: 'en' })
 
 export type Locale = (typeof LOCALES)[number]
