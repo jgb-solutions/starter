@@ -18,7 +18,7 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Compile | `apps/web/scripts/compile.ts` | `Bun.build` with `compile`, `bytecode`, `format: 'esm'`, `minify`, a linked source map, and no `.env` or `bunfig.toml` loading at run time. Its entry (kept in memory) runs the healthcheck or imports `.output/server/index.mjs`. |
+| Compile | `apps/web/scripts/compile.ts` | `Bun.build` with `compile`, `bytecode`, `format: 'esm'`, whitespace and syntax minifying (identifier names kept for readable stack traces), an embedded source map, and no `.env` or `bunfig.toml` loading at run time. Its entry (kept in memory) runs the healthcheck or imports `.output/server/index.mjs`. |
 | Static files | `src/platform/startup.ts` | Nitro looks for `.output/public` next to its own module, which is inside the executable (`/$bunfs/…`); the plugin points it at the files on disk. `PUBLIC_DIR` moves them. |
 | Healthcheck | `src/platform/healthcheck.ts` | No `bun -e` or curl in the image: `HEALTHCHECK CMD ["/app/server", "--healthcheck"]` asks `/api/health` on its own port and exits 0 or 1. |
 | Image | `Dockerfile` | Build stage `oven/bun:<version>` runs `bun run build && bun run compile`; the runtime stage is `gcr.io/distroless/base-nossl-debian13` (pinned by digest), `USER 1000:1000`, `ENTRYPOINT ["/app/server"]`. |
