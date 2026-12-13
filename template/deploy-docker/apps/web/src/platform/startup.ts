@@ -1,4 +1,6 @@
 import { definePlugin } from 'nitro'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { startMetrics } from './app-metrics'
 import { warmUp } from './warm-up'
 
@@ -10,6 +12,7 @@ import { warmUp } from './warm-up'
  * keeps the old one.
  */
 export default definePlugin(async () => {
+  pointNitroAtPublicFiles()
   // GET /metrics on METRICS_PORT, from boot (src/platform/app-metrics.ts).
   startMetrics()
   try {
@@ -19,3 +22,16 @@ export default definePlugin(async () => {
     process.exit(1)
   }
 })
+
+/**
+ * In the compiled server (scripts/compile.ts), Nitro's own module lives inside the executable
+ * (/$bunfs/root/…), and Nitro finds the static files from there ("../public"). They stay on disk in
+ * .output/public, so point it at .output/server instead (Nitro reads this global on each static request,
+ * nitro/runtime/internal/static). PUBLIC_DIR moves them, as in src/server.ts. A missed file would show as
+ * a 404 on every /assets file: the image check (starter's check-variants) and the browser tests catch it.
+ */
+function pointNitroAtPublicFiles(): void {
+  if (!Bun.isStandaloneExecutable) return
+  const publicDir = process.env.PUBLIC_DIR ?? join(process.cwd(), '.output/public')
+  Object.assign(globalThis, { __nitro_main__: pathToFileURL(join(publicDir, '../server/index.mjs')).href })
+}

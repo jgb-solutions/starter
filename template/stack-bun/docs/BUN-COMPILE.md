@@ -1,0 +1,74 @@
+# The compiled server (`bun build --compile --bytecode`)
+
+TanStack-on-Bun runs in production as **one executable**: Bun itself plus the server's code and its
+bytecode, made from the build by `apps/web/scripts/compile.ts` (`bun run compile` → `apps/web/dist/server`).
+The image holds that file, the static files, the migrations and nothing else: no Bun install, no
+node_modules, no shell (a distroless base). The browser tests run the same file.
+
+Why (the owner, 2026-12-12: speed and quality before size): the server starts without reading, parsing or
+compiling its JavaScript, it uses less memory, and the image is smaller and has less in it to attack.
+Measured on the starter: see the table in the pull request that brought it (starter, "Compile the Bun
+server into one binary"), and record each app's own before and after when it adopts this.
+
+Docs: [single-file executables](https://bun.com/docs/compiler/executables),
+[bytecode caching](https://bun.com/docs/compiler/bytecode). Check `bun build --help` before using a flag
+from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile` aren't in Bun 1.4.5).
+
+## How it fits together
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Compile | `apps/web/scripts/compile.ts` | `Bun.build` with `compile`, `bytecode`, `format: 'esm'`, `minify`, a linked source map, and no `.env` or `bunfig.toml` loading at run time. Its entry (kept in memory) runs the healthcheck or imports `.output/server/index.mjs`. |
+| Static files | `src/platform/startup.ts` | Nitro looks for `.output/public` next to its own module, which is inside the executable (`/$bunfs/…`); the plugin points it at the files on disk. `PUBLIC_DIR` moves them. |
+| Healthcheck | `src/platform/healthcheck.ts` | No `bun -e` or curl in the image: `HEALTHCHECK CMD ["/app/server", "--healthcheck"]` asks `/api/health` on its own port and exits 0 or 1. |
+| Image | `Dockerfile` | Build stage `oven/bun:<version>` runs `bun run build && bun run compile`; the runtime stage is `gcr.io/distroless/base-nossl-debian13` (pinned by digest), `USER 1000:1000`, `ENTRYPOINT ["/app/server"]`. |
+| Jobs | `src/server.ts` | `Bun.cron(pattern, run, { tz: 'UTC' })` replaces croner: a run never overlaps the last, and `.stop()` ends it on shutdown. |
+| Browser tests | `playwright.config.ts` | `bun run build && bun run compile && ./dist/server`. |
+| CI | starter's `check-variants --image-only` | Builds the image, runs it, waits for the HEALTHCHECK, checks `/`, `/api/health`, a public file, a precompressed `/assets` file, a 404, the user and a clean stop. |
+
+## Adopting it in an existing Bun app (one PR per app)
+
+1. **Measure first** on the current image, with the app's own pages: cold start (start to the first 200),
+   req/s with p50 and p99 on `/` and one data route, idle and peak RSS, image size. At least 2 rounds on a
+   quiet machine (load under 0.5, never VPS 2); more than ±10% between rounds means it wasn't quiet.
+2. Copy from a fresh starter project: `apps/web/scripts/compile.ts`, `src/platform/healthcheck.ts` and
+   its test, the `pointNitroAtPublicFiles` part of `src/platform/startup.ts`, the `Dockerfile`, the
+   `compile` script in `apps/web/package.json`, and the `webServer.command` of `playwright.config.ts`.
+3. Replace croner with `Bun.cron` if the app uses it (five-field patterns or `@daily`-style nicknames;
+   croner's seconds field and `startAt`/`maxRuns` options don't exist there), then `bun remove croner`.
+4. **Check what the server loads from disk at run time.** Bundled code is inside the binary, files aren't:
+   anything read with `fs`/`Bun.file` relative to `import.meta.url`, `__dirname` or the module (templates,
+   fonts for share images, data files, `.node` addons, Workers) needs either an absolute path from the
+   environment (as `MIGRATIONS_DIR`) and a `COPY` into the image, or embedding (`--asset`, or
+   `import x from './file' with { type: 'file' }`). A dynamic `import()` or `require()` of a computed name
+   isn't bundled.
+5. **Native modules:** `bun:sqlite` and `Bun.RedisClient` are built in. A package with a `.node` addon
+   (sharp, argon2, canvas…) must be required by a static path so `--compile` embeds it, and its shared
+   libraries must exist in the distroless image; prefer Bun's own APIs (`Bun.password`, `Bun.CryptoHasher`).
+6. Build the image, run it with the app's real environment (minus secrets), and check the pages, a static
+   file, `/api/health`, the logs and `docker inspect --format '{{.State.Health.Status}}'`. Run the browser
+   tests (they now run the binary).
+7. **Measure again**, put the before and after table in the PR, and ship it through Control Center as usual.
+   After the deploy, check the live site and that the container reports healthy in Dokploy.
+
+## Things to know
+
+- **Bytecode is tied to the Bun version** that made it. The Dockerfile builds and compiles with the same
+  pinned `oven/bun` image, so a Bun upgrade is a rebuild, never a copied binary. A mismatch is not an error:
+  Bun falls back to parsing the source (slower start, same behaviour).
+- **The data volume stays writable:** the image runs as UID 1000, the `bun` user of the old `oven/bun`
+  images, so `/srv/apps/<app>/data` keeps its owner.
+- **Settings come from the environment only.** The binary doesn't read `.env` or `bunfig.toml` at run time
+  (`autoloadDotenv: false`, `autoloadBunfig: false`).
+- **No shell in the container.** `docker exec … sh` doesn't work. To look inside, run the same image on the
+  distroless `:debug` base locally, or read the logs and `/api/health` (with `HEALTH_TOKEN` for the detail).
+- **Stack traces** point at the built server's code (the source map is embedded), as before.
+- **Bun.serve options** (`idleTimeout`, …): Nitro passes them only from a root `server.ts` entry with a
+  default-export object, which these apps don't have; Bun's defaults apply, as before.
+
+## Later
+
+- `--bytecode-order` (record which functions the start uses, then lay the bytecode out by it): worth
+  trying per app once the binary is in; record the profile in CI by starting the binary and loading `/`.
+- `--aot` / `bun compile` (machine code at build time) when it ships in a stable Bun release (on watch for
+  Bun 1.5): measure it the same way before switching.

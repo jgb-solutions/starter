@@ -1,7 +1,6 @@
 import './instrument.server'
 import { wrapFetchWithSentry } from '@sentry/tanstackstart-react'
 import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
-import { Cron } from 'croner'
 import { join } from 'node:path'
 import { type Csp, newNonce, securityHeaders } from '../security-headers'
 import { archiveAssets, archivedAsset } from './platform/assets'
@@ -18,8 +17,8 @@ import { router as rpcRouter } from './server/rpc/router'
 /**
  * The server entry (vite.config.ts), as production apps run it: TanStack Start's
  * handler with the security headers and edge cache headers, old builds' /assets files, unhandled errors sent to Sentry (src/instrument.server.ts), and
- * background jobs run in-process on their schedules by croner. Nitro's `bun` preset serves it with
- * Bun.serve (`bun .output/server/index.mjs`).
+ * background jobs run in-process on their schedules by Bun.cron. Nitro's `bun` preset serves it with
+ * Bun.serve; production runs it compiled into one executable (scripts/compile.ts, the Dockerfile).
  */
 /** Sources beyond security-headers.ts's base policy. */
 const EXTRA_CSP: Csp = {
@@ -30,8 +29,9 @@ const EXTRA_CSP: Csp = {
 }
 
 /**
- * Scheduled jobs: name → cron pattern (UTC). `protect` skips a run while the last one of the same job
- * is still going. JOBS=off turns them all off: dev (.env.development), tests and a second instance.
+ * Scheduled jobs: name → cron pattern (UTC, five fields or a nickname like `@daily`), run by Bun.cron. A
+ * run never overlaps the last one of the same job: Bun schedules the next only once it has finished.
+ * JOBS=off turns them all off: dev (.env.development), tests and a second instance.
  * Keep each job paced (small batches, a pause between them): SQLite has one writer at a time.
  */
 const JOBS: Record<string, { pattern: string; run: () => Promise<void> }> = {
@@ -39,18 +39,22 @@ const JOBS: Record<string, { pattern: string; run: () => Promise<void> }> = {
 }
 
 const jobs = jobTracker()
-const crons: Cron[] = []
+const crons: Bun.CronJob[] = []
 
 if (process.env.JOBS !== 'off') {
   for (const [name, job] of Object.entries(JOBS)) {
     crons.push(
-      new Cron(job.pattern, { timezone: 'UTC', protect: true, name }, async () => {
-        try {
-          await jobs.track(appMetrics.timeJob(name, job.run))
-        } catch (error) {
-          console.error(`job ${name} failed`, error)
-        }
-      }),
+      Bun.cron(
+        job.pattern,
+        async () => {
+          try {
+            await jobs.track(appMetrics.timeJob(name, job.run))
+          } catch (error) {
+            console.error(`job ${name} failed`, error)
+          }
+        },
+        { tz: 'UTC' },
+      ),
     )
   }
 }

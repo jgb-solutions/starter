@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 import { BASE_URL, E2E_PORT } from './e2e/env'
 
 /**
- * End-to-end tests: a real browser against the production build on Bun (`bun .output/server/index.mjs`),
+ * End-to-end tests: a real browser against the production server, compiled as the image runs it
+ * (`bun run build && bun run compile`, then `dist/server`; scripts/compile.ts),
  * with the jobs off.
  *   bun run test:e2e          # headless
  *   bun run test:e2e --ui     # interactive
@@ -25,7 +26,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@webkit/ },
   ],
   webServer: {
-    command: 'rm -rf .e2e && mkdir -p .e2e && bun run build && bun .output/server/index.mjs',
+    command: 'rm -rf .e2e && mkdir -p .e2e && bun run build && bun run compile && ./dist/server',
     url: `${BASE_URL}/robots.txt`,
     env: {
       E2E: '1',
