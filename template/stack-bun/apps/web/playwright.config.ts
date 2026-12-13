@@ -36,6 +36,8 @@ export default defineConfig({
       REDIS_URL: 'redis://127.0.0.1:1',
       PORT: String(E2E_PORT),
       HOST: '127.0.0.1',
+      // Share cards' fonts and emoji art (src/server/share-cards.ts), as the image keeps them beside the executable.
+      CARDY_DIR: '../../node_modules/@jgb-solutions/cardy',
     },
     reuseExistingServer: false,
     timeout: 180_000,

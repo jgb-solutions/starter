@@ -15,7 +15,8 @@
         "src/components/AdSlot.tsx",
         "src/components/Pagination.tsx",
         "src/components/ScrollRow.tsx",
-        "src/components/LinkCard.tsx"
+        "src/components/LinkCard.tsx",
+        "src/lib/share-card.ts"
       ]
     },
     "packages/core": {}

@@ -44,8 +44,12 @@ ENV NODE_ENV=production \
     DEPLOY_STATE_FILE=/data/deploy-state.json \
     ROUTE_CHUNKS_FILE=/app/dist-meta/route-chunks.json \
     GIT_SHA=$GIT_SHA \
-    METRICS_PORT=9464
+    METRICS_PORT=9464 \
+    CARDY_DIR=/app/cardy
 COPY --link --from=build /app/apps/web/dist/server ./server
+# Share cards' fonts and emoji art (src/server/share-cards.ts): the executable has no node_modules to read them from.
+COPY --link --from=build /app/node_modules/@jgb-solutions/cardy/fonts ./cardy/fonts
+COPY --link --from=build /app/node_modules/@jgb-solutions/cardy/assets ./cardy/assets
 # The static files stay files: Nitro serves them from .output/public (src/platform/startup.ts).
 COPY --link --from=build /app/apps/web/.output/public ./.output/public
 COPY --link --from=build /app/apps/web/drizzle ./drizzle
