@@ -1,0 +1,28 @@
+diff --git a/dist/cjs/headContentUtils.cjs b/dist/cjs/headContentUtils.cjs
+index e916eabcc3b06b073da8d2a6b1f80196b93d61b1..ee3faeecfe6cf9b2dc214d16c548d61168a8096f 100644
+--- a/dist/cjs/headContentUtils.cjs
++++ b/dist/cjs/headContentUtils.cjs
+@@ -32,7 +32,8 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
+ 			} catch {}
+ 			else {
+ 				const attribute = m.name ?? m.property;
+-				if (attribute) {
++				// Patch (patches/README.md): og:locale:alternate is an Open Graph array (one tag per other language), never deduped.
++				if (attribute && attribute !== "og:locale:alternate") {
+ 					if (metaByAttribute[attribute]) continue;
+ 					else metaByAttribute[attribute] = true;
+ 				}
+diff --git a/dist/esm/headContentUtils.js b/dist/esm/headContentUtils.js
+index ad3b449d42e5fd424583cfcab41f2e022ea63b45..0b5c8f26d168f7963c777c2ecc490d251d73be84 100644
+--- a/dist/esm/headContentUtils.js
++++ b/dist/esm/headContentUtils.js
+@@ -30,7 +30,8 @@ function buildTagsFromMatches(router, nonce, matches, assetCrossOrigin) {
+ 			} catch {}
+ 			else {
+ 				const attribute = m.name ?? m.property;
+-				if (attribute) {
++				// Patch (patches/README.md): og:locale:alternate is an Open Graph array (one tag per other language), never deduped.
++				if (attribute && attribute !== "og:locale:alternate") {
+ 					if (metaByAttribute[attribute]) continue;
+ 					else metaByAttribute[attribute] = true;
+ 				}

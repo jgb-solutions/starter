@@ -20,6 +20,9 @@
   "overrides": {
     "ws": "8.23.1"
   },
+  "patchedDependencies": {
+    "@tanstack/react-router@1.171.0": "patches/@tanstack%2Freact-router@1.171.0.patch"
+  },
   "scripts": {
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --workspaces --if-present build",

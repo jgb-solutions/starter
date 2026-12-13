@@ -271,6 +271,8 @@ What moving two sites to new names and domains taught. The steps: each app's `do
 
 - **Self-hosted apps: the TanStack-on-Bun stack.** Two production sites moved off Workers to a self-managed server with no wrangler in the web app: Nitro's `bun` preset with a custom Start server entry (not a hand-written `Bun.serve`), `bun:sqlite` with migrations at start, Dragonfly through `Bun.RedisClient` with a soft fallback, croner jobs with `JOBS=off`, an image built by CI and pulled by Dokploy (`pull_policy: always`, deploy only from main's latest run), Litestream backups, and every third-party call through a small upstream Worker so the server's IP never fetches public data. New self-hosted apps start from `--stack TanStack-on-Bun` (the upstream Worker becomes a typed oRPC add-on).
 
+- **TanStack Router keeps one meta tag per name or property** (`HeadContent`, 1.171.0), so `og:locale:alternate`, which Open Graph repeats once per other language, shipped one tag instead of all of them. The template's `bun patch` (`patches/README.md`) exempts it; `head-tags.test.tsx` and `e2e/seo.spec.ts` fail if an upgrade drops the patch. Re-make it after each TanStack upgrade (2026-12-13).
+
 - **Bun's bundler bakes `process.env.NODE_ENV` in as "development"** unless `define` says otherwise (Bun 1.4.5, `Bun.build` and `bun build --compile`), so a container's `NODE_ENV=production` changes nothing. Keep it a run-time read (`define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV' }`, the template's `compile-options.ts`) and test it by running a compiled binary under both values, not by grepping the bundle (Cinetta, 2026-12-13).
 
 ## Working agreements
