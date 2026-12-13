@@ -109,7 +109,8 @@ for (const variant of variants) {
       }
       const result = spawnSync(
         'docker',
-        ['buildx', 'build', '--progress=plain', '--build-arg', 'GIT_SHA=check', '-t', `starter-check-${variant}`, '.'],
+        // --load: into the local Docker, so the smoke test below can run it (buildx's own builder keeps it otherwise).
+        ['buildx', 'build', '--load', '--progress=plain', '--build-arg', 'GIT_SHA=check', '-t', `starter-check-${variant}`, '.'],
         {
           cwd: target,
           encoding: 'utf8',
