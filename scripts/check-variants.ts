@@ -11,7 +11,7 @@
  *   bun scripts/check-variants.ts --skip-mobile       # without adding and checking the Expo app
  *   bun scripts/check-variants.ts --skip-admin        # without adding and checking accounts and /admin
  *   bun scripts/check-variants.ts --admin-only        # only the project with accounts and /admin (CI's second job)
- *   bun scripts/check-variants.ts bun --image-only    # only build the project's production image (needs Docker)
+ *   bun scripts/check-variants.ts bun --image-only    # only build the project's production image, run it and smoke-test it (needs Docker)
  *   bun scripts/check-variants.ts --skip-worker     # without adding and checking the Worker
  */
 import { spawnSync } from 'node:child_process'
@@ -23,6 +23,7 @@ import { addMobile } from './add-mobile'
 import { addWorker } from './add-worker'
 import { createProject } from './create'
 import { CHECKS, failureOutput, findCheck, NIGHTLY_CHECKS, PULL_REQUEST_CHECKS } from './lib/checks'
+import { smokeImage } from './lib/image-smoke'
 
 const args = Bun.argv.slice(2)
 const skipE2e = args.includes('--skip-e2e')
@@ -31,7 +32,8 @@ const skipAdmin = args.includes('--skip-admin')
 /** Only accounts and /admin on top of the new project: check.yml runs it beside a --skip-admin job, so the
  *  project's own checks, the Worker and the Expo app aren't run twice. */
 const adminOnly = args.includes('--admin-only')
-/** Only `docker build` the new project's Dockerfile (TanStack-on-Bun), so a Dockerfile change is proven on the PR. */
+/** Only build the new project's image (TanStack-on-Bun), run it and smoke-test it (scripts/lib/image-smoke.ts), so a
+ *  Dockerfile or server change is proven on the PR. */
 const imageOnly = args.includes('--image-only')
 if (adminOnly && skipAdmin) {
   console.error('--admin-only and --skip-admin together would check nothing.')
@@ -107,17 +109,21 @@ for (const variant of variants) {
       }
       const result = spawnSync(
         'docker',
-        ['buildx', 'build', '--progress=plain', '--build-arg', 'GIT_SHA=check', '-t', `starter-check-${variant}`, '.'],
+        // --load: into the local Docker, so the smoke test below can run it (buildx's own builder keeps it otherwise).
+        ['buildx', 'build', '--load', '--progress=plain', '--build-arg', 'GIT_SHA=check', '-t', `starter-check-${variant}`, '.'],
         {
           cwd: target,
           encoding: 'utf8',
         },
       )
-      if (result.status === 0) console.log('  ✓ image builds')
-      else {
+      if (result.status !== 0) {
         console.log(`  ✘ image\n${failureOutput(result)}`)
         failures.push(`${variant}: image`)
+        continue
       }
+      console.log('  ✓ image builds')
+      const smoke = await smokeImage(`starter-check-${variant}`, console.log)
+      if (smoke.length) failures.push(...smoke.map((label) => `${variant}: image: ${label}`))
       continue
     }
     if (allAddOns) {

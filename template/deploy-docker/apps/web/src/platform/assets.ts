@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { copyFile, mkdir, readdir, readFile, rename, stat, unlink, utimes } from 'node:fs/promises'
+import { copyFile, mkdir, readdir, rename, stat, unlink, utimes } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /**
@@ -99,7 +99,8 @@ const ENCODINGS = [
  */
 export async function archivedAsset(archiveDir: string, pathname: string, acceptEncoding = ''): Promise<Response | null> {
   const name = pathname.slice('/assets/'.length)
-  if (!pathname.startsWith('/assets/') || !ASSET_NAME.test(name) || name.endsWith('.partial')) return null
+  // A name starting with a dot (`..`, hidden files) is never a build file: Bun.file would open the folder above.
+  if (!pathname.startsWith('/assets/') || !ASSET_NAME.test(name) || name.startsWith('.') || name.endsWith('.partial')) return null
   const ext = name.slice(name.lastIndexOf('.') + 1)
   if (ext === 'br' || ext === 'gz') return null
   const accepted = acceptEncoding.toLowerCase()
@@ -108,12 +109,13 @@ export async function archivedAsset(archiveDir: string, pathname: string, accept
     'cache-control': 'public, max-age=31536000, immutable',
     vary: 'accept-encoding',
   }
+  // Bun.file bodies: Bun sends the file straight from disk (sendfile), without reading it into memory first.
   for (const encoding of ENCODINGS) {
     if (!new RegExp(`\\b${encoding.name}\\b`).test(accepted)) continue
-    const compressed = await readFile(join(archiveDir, name + encoding.ext)).catch(() => null)
-    if (compressed) return new Response(compressed, { headers: { ...headers, 'content-encoding': encoding.name } })
+    const compressed = Bun.file(join(archiveDir, name + encoding.ext))
+    if (await compressed.exists()) return new Response(compressed, { headers: { ...headers, 'content-encoding': encoding.name } })
   }
-  const body = await readFile(join(archiveDir, name)).catch(() => null)
-  if (!body) return null
+  const body = Bun.file(join(archiveDir, name))
+  if (!(await body.exists())) return null
   return new Response(body, { headers })
 }

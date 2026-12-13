@@ -22,6 +22,8 @@ test('keeps earlier builds’ files, serves them immutable, and prunes them afte
   expect(response?.headers.get('cache-control')).toContain('immutable')
   expect(response?.headers.get('content-type')).toContain('javascript')
   expect(await archivedAsset(archive, '/assets/../secret')).toBeNull()
+  expect(await archivedAsset(archive, '/assets/..')).toBeNull()
+  expect(await archivedAsset(archive, '/assets/.hidden')).toBeNull()
   expect(await archivedAsset(archive, '/assets/missing.js')).toBeNull()
 })
 
