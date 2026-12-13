@@ -25,6 +25,8 @@ ENV VITE_CF_ANALYTICS_TOKEN=$VITE_CF_ANALYTICS_TOKEN VITE_SENTRY_DSN=$VITE_SENTR
 # The site (vite build), then the server compiled into apps/web/dist/server by this same Bun: the bytecode
 # only runs on the Bun version that made it.
 RUN cd apps/web && bun run build && bun run compile
+# Share cards' fonts, emoji art and this platform's takumi renderer, for /app/cardy (src/server/share-cards.ts).
+RUN cd apps/web && bun scripts/cardy-files.ts /out/cardy
 # /data, empty, for the runtime image (it has no shell to make it).
 RUN mkdir -p /out/data
 
@@ -47,9 +49,8 @@ ENV NODE_ENV=production \
     METRICS_PORT=9464 \
     CARDY_DIR=/app/cardy
 COPY --link --from=build /app/apps/web/dist/server ./server
-# Share cards' fonts and emoji art (src/server/share-cards.ts): the executable has no node_modules to read them from.
-COPY --link --from=build /app/node_modules/@jgb-solutions/cardy/fonts ./cardy/fonts
-COPY --link --from=build /app/node_modules/@jgb-solutions/cardy/assets ./cardy/assets
+# Share cards' files (scripts/cardy-files.ts): the executable has no node_modules to read them from.
+COPY --link --from=build /out/cardy ./cardy
 # The static files stay files: Nitro serves them from .output/public (src/platform/startup.ts).
 COPY --link --from=build /app/apps/web/.output/public ./.output/public
 COPY --link --from=build /app/apps/web/drizzle ./drizzle
