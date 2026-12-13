@@ -45,10 +45,27 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
 5. **Native modules:** `bun:sqlite` and `Bun.RedisClient` are built in. A package with a `.node` addon
    (sharp, argon2, canvas…) must be required by a static path so `--compile` embeds it, and its shared
    libraries must exist in the distroless image; prefer Bun's own APIs (`Bun.password`, `Bun.CryptoHasher`).
-6. Build the image, run it with the app's real environment (minus secrets), and check the pages, a static
+   A package that picks its `.node` file by a computed name at run time (`@resvg/resvg-js` loads
+   `resvg.<platform>.node`) can't be embedded: switch to its WebAssembly build. Musivo's share cards moved to
+   `@resvg/resvg-wasm`, with the `.wasm` inlined as base64 by a small Vite plugin (Vite 8 refuses `?inline` on
+   `.wasm`; musivo#345, `apps/web/plugins/resvg-wasm.ts`) and `initWasm()` called once. The cards came out
+   pixel-identical and the same byte size. The memory is freed after each render (`.free()` on the image and
+   the renderer).
+6. **One-off commands become subcommands of the binary.** The image has no `bun` and no shell, so a script
+   run in the container (`bun scripts/create-admin.ts …`) can't run there any more. Give it an exported
+   function that returns an exit code instead of calling `process.exit`, and dispatch it from
+   `compile.ts`'s entry before the server loads, as `--healthcheck` is:
+   `/app/server --create-admin --username you --sqlite /data/<app>.sqlite` (musivo#345). Parse the
+   arguments with `parseArgs({ strict: true })` in a function of their own, and test it. Read a password
+   only from stdin (`--password-stdin`), never from an argument.
+   **Secrets sourced by a shell** (`entrypoint: sh -c '. /run/secret.env && exec bun …'`) need the same
+   care: the binary reads the file itself before the server loads (Musivo's `SECRETS_ENV_FILE`,
+   `src/server/env-file.ts`), and the custom command is removed in Dokploy **in the same step as the
+   merge**, since the old image needs it and the new one can't run it.
+7. Build the image, run it with the app's real environment (minus secrets), and check the pages, a static
    file, `/api/health`, the logs and `docker inspect --format '{{.State.Health.Status}}'`. Run the browser
    tests (they now run the binary).
-7. **Measure again**, put the before and after table in the PR, and ship it through Control Center as usual.
+8. **Measure again**, put the before and after table in the PR, and ship it through Control Center as usual.
    After the deploy, check the live site and that the container reports healthy in Dokploy.
 
 ## Things to know
@@ -62,6 +79,15 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
   (`autoloadDotenv: false`, `autoloadBunfig: false`).
 - **No shell in the container.** `docker exec … sh` doesn't work. To look inside, run the same image on the
   distroless `:debug` base locally, or read the logs and `/api/health` (with `HEALTH_TOKEN` for the detail).
+- **Reading `/metrics` on the server.** `docker exec <container> bun -e 'fetch(…)'` no longer works (no
+  `bun` in the image). Run a throwaway container in the app container's network namespace instead, from
+  the VPS: `docker run --rm --network container:<container> busybox wget -qO- http://127.0.0.1:9464/metrics`.
+  It sees the same localhost as the app, publishes nothing, and goes away when it exits. A scraper on
+  `dokploy-network` keeps reading `<app>-web:9464` as before.
+- **CI without a Docker daemon.** A runner with only BuildKit (a remote builder) can't `docker run` the
+  image. Export its files instead (`outputs: type=local,dest=image-files`), run `image-files/app/server`
+  from them with the Dockerfile's ENV, and check USER, HEALTHCHECK and ENTRYPOINT in the Dockerfile's text;
+  then push the same build (all cached) only after that passes (musivo#345, `scripts/image-smoke.ts`).
 - **Stack traces** point at the built server's code (the source map is embedded), as before.
 - **Bun.serve options** (`idleTimeout`, …): Nitro passes them only from a root `server.ts` entry with a
   default-export object, which these apps don't have; Bun's defaults apply, as before.
