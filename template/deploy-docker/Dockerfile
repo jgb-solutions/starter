@@ -7,6 +7,8 @@
 FROM oven/bun:1.4.5 AS build
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
+# bun patch files (package.json patchedDependencies, patches/README.md), applied by the install below.
+COPY patches ./patches
 COPY apps/web/package.json apps/web/
 COPY packages/core/package.json packages/core/
 # No install scripts: the root postinstall syncs AI skills for development only. The lockfile and package

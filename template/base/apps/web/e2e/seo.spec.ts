@@ -23,6 +23,7 @@ for (const { path, locale, url } of LOCALIZED_PAGES) {
         ogDescription: meta('og:description'),
         ogUrl: meta('og:url'),
         twitterCard: meta('twitter:card'),
+        ogLocaleAlternates: document.querySelectorAll('meta[property="og:locale:alternate"]').length,
         lang: document.documentElement.lang,
         hreflangs: [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((link): [string, string] => [
           link.getAttribute('hreflang') ?? '',
@@ -48,6 +49,8 @@ for (const { path, locale, url } of LOCALIZED_PAGES) {
     expect(tags.ogTitle).toBe(tags.title)
     expect(tags.ogDescription).toBe(tags.description)
     expect(tags.twitterCard).toBeTruthy()
+    // One og:locale:alternate per other language (TanStack keeps only one without patches/README.md's patch).
+    expect(tags.ogLocaleAlternates, 'og:locale:alternate tags').toBe(LOCALES.length - 1)
     for (const json of tags.jsonLd) expect(() => JSON.parse(json), 'JSON-LD parses').not.toThrow()
   })
 }
