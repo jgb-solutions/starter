@@ -7,8 +7,8 @@ import { NEVER_CACHED } from './private-pages'
 
 test('every page route has a cache line', () => {
   const routes = [...new Glob('**/*.{ts,tsx}').scanSync('src/routes')]
-    // API and non-HTML routes (the RPC handler, the sitemap) set their own caching.
-    .filter((file) => !file.startsWith('api/') && !file.includes('[.]') && !file.startsWith('__root'))
+    // API and non-HTML routes (the RPC handler, the sitemap, the share cards) set their own caching.
+    .filter((file) => !file.startsWith('api/') && !file.startsWith('og/') && !file.includes('[.]') && !file.startsWith('__root'))
     .map((file) => routeIdOf(`/x/src/routes/${file}`))
     // Per-person pages are never cached (src/server/private-pages.ts), checked on their address:
     // '/{-$locale}/sign-in' is /sign-in (and /fr/sign-in…).

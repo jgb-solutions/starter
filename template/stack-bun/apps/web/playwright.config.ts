@@ -26,7 +26,7 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@webkit/ },
   ],
   webServer: {
-    command: 'rm -rf .e2e && mkdir -p .e2e && bun run build && bun run compile && ./dist/server',
+    command: 'rm -rf .e2e && mkdir -p .e2e && bun run build && bun run compile && bun scripts/cardy-files.ts .e2e/cardy && ./dist/server',
     url: `${BASE_URL}/robots.txt`,
     env: {
       E2E: '1',
@@ -36,6 +36,8 @@ export default defineConfig({
       REDIS_URL: 'redis://127.0.0.1:1',
       PORT: String(E2E_PORT),
       HOST: '127.0.0.1',
+      // Share cards' files (scripts/cardy-files.ts), beside the executable as in the image.
+      CARDY_DIR: '.e2e/cardy',
     },
     reuseExistingServer: false,
     timeout: 180_000,
