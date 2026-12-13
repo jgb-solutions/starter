@@ -58,14 +58,22 @@ export async function smokeImage(tag: string, log: (line: string) => void): Prom
     check(Boolean((await get('/api/health'))?.ok), 'GET /api/health answers 200 (the database is open)')
     check(Boolean((await get('/robots.txt'))?.ok), 'GET /robots.txt (a public file) answers 200')
 
-    const asset = /\/assets\/[\w.-]+\.js/.exec(html)?.[0]
-    const script = asset ? await get(asset, { headers: { 'accept-encoding': 'br, gzip' } }) : null
+    // Every script the page loads answers 200 and immutable; the build writes a .br copy only where
+    // compressing pays (vite.config.ts, compressPublicAssets), so at least one comes back as Brotli.
+    const assets = [...new Set(html.match(/\/assets\/[\w.-]+\.js/g) ?? [])]
+    const scripts = await Promise.all(
+      assets.map(async (path) => ({ path, response: await get(path, { headers: { 'accept-encoding': 'br, gzip' } }) })),
+    )
+    const broken = scripts.filter(({ response }) => !response?.ok || !/immutable/.test(response.headers.get('cache-control') ?? ''))
     check(
-      Boolean(script?.ok) &&
-        script?.headers.get('content-encoding') === 'br' &&
-        /immutable/.test(script?.headers.get('cache-control') ?? ''),
-      'an /assets file answers 200, precompressed and immutable',
-      `${asset ?? 'no /assets script in the page'}: ${script?.status} ${script?.headers.get('content-encoding')} ${script?.headers.get('cache-control')}`,
+      assets.length > 0 && broken.length === 0,
+      'the page’s /assets scripts answer 200, immutable',
+      assets.length ? broken.map(({ path, response }) => `${path}: ${response?.status}`).join(', ') : 'no /assets script in the page',
+    )
+    check(
+      scripts.some(({ response }) => response?.headers.get('content-encoding') === 'br'),
+      'the precompressed .br copies are served',
+      scripts.map(({ path, response }) => `${path}: ${response?.headers.get('content-encoding')}`).join(', '),
     )
     check((await get('/assets/missing-AAAA1111.js'))?.status === 404, 'an unknown /assets file is a 404')
 
