@@ -4,6 +4,7 @@ import { en } from '@__APP_SLUG__/core/messages/en'
 import { es } from '@__APP_SLUG__/core/messages/es'
 import { fr } from '@__APP_SLUG__/core/messages/fr'
 import { absoluteUrl } from '@__APP_SLUG__/core/site'
+import { BASE_URL } from './env'
 import { expect, open, test } from './fixtures'
 import { PAGES } from './pages'
 
@@ -63,27 +64,49 @@ test('the sitemap lists /fr/privacy with its language alternates', async ({ requ
   expect(entry).toContain(`hreflang="x-default" href="${absoluteUrl('/privacy')}"`)
 })
 
-test.describe('a French browser on an English page', () => {
+test.describe('the language rule, for a French browser', () => {
   test.use({ locale: 'fr-FR' })
 
-  test('is offered French, once: declining remembers the choice', async ({ page }) => {
+  test('an unprefixed English page moves to French once, and remembers it', async ({ page, context }) => {
     await open(page, '/privacy')
-    const offer = page.getByRole('complementary', { name: 'Cette page existe aussi en français.' })
-    await expect(offer).toBeVisible()
-    await expect(offer.getByRole('link', { name: 'La lire en français' })).toHaveAttribute('href', '/fr/privacy')
-
-    await offer.getByRole('button', { name: 'Non merci' }).click()
-    await expect(offer).toHaveCount(0)
-
-    // Gone for good: after a reload and on another page.
-    await open(page, '/privacy')
-    await expect(page.getByRole('button', { name: 'Non merci' })).toHaveCount(0)
-    await open(page, '/')
-    await expect(page.getByRole('button', { name: 'Non merci' })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/fr\/privacy$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    const cookie = (await context.cookies()).find((c) => c.name === 'locale')
+    expect(cookie?.value).toBe('fr')
   })
 
-  test('is not offered what it already reads', async ({ page }) => {
-    await open(page, '/fr/privacy')
-    await expect(page.getByRole('button', { name: 'Non merci' })).toHaveCount(0)
+  test('a prefixed address is always honoured', async ({ page }) => {
+    await open(page, '/es/privacy')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+    await page.waitForLoadState('networkidle')
+    await expect(page).toHaveURL(/\/es\/privacy$/)
+  })
+
+  test('a saved English choice stays English', async ({ page, context }) => {
+    await context.addCookies([{ name: 'locale', value: 'en', url: BASE_URL }])
+    await open(page, '/privacy')
+    await page.waitForLoadState('networkidle')
+    await expect(page).toHaveURL(/\/privacy$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+
+  test('choosing English in the footer keeps the visitor on English pages', async ({ page }) => {
+    await open(page, '/privacy')
+    await expect(page).toHaveURL(/\/fr\/privacy$/)
+    await page.getByRole('contentinfo').getByRole('link', { name: 'English' }).click()
+    await expect(page).toHaveURL(/\/privacy$/)
+    await open(page, '/')
+    await page.waitForLoadState('networkidle')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  })
+})
+
+test.describe('the language rule, for an English browser', () => {
+  test.use({ locale: 'en-US' })
+
+  test('stays on the English page', async ({ page }) => {
+    await open(page, '/privacy')
+    await page.waitForLoadState('networkidle')
+    await expect(page).toHaveURL(/\/privacy$/)
   })
 })

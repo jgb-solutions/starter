@@ -4,8 +4,8 @@ import { rememberLocale, useI18n } from '@/lib/i18n'
 
 /**
  * The same page in each language, as plain links: they work without JavaScript, and crawlers follow
- * them to every language. A click remembers the choice (a cookie), so the language offer
- * (LanguageOffer) doesn't come back. Pages outside routes/{-$locale} have no other language, so it
+ * them to every language. A click remembers the choice (a cookie), which the language switch
+ * (LanguageSwitch) follows from then on. Pages outside routes/{-$locale} have no other language, so it
  * shows nothing there. (The accounts add-on's sign-in, account and admin pages are inside it, under
  * routes/{-$locale}/_accounts, and translated.)
  */

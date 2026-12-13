@@ -45,7 +45,7 @@ Every project is a monorepo that may get a mobile app (`apps/mobile`, Expo), so 
 Every app speaks **English, French and Spanish** listed once in `packages/core/src/locales.ts`. How it works and how to add text or pages: `docs/I18N.md`.
 
 - Interface text never sits in a component: it's a key in `packages/core/src/messages/en.ts`, with the same key in `fr.ts` and `es.ts` in the same change (a missing key is a type error). Components use `useT()`; route heads use `i18nOf(match.context.i18n)` (the context holds plain data only: a function can't travel from the server to the browser).
-- Pages live in `apps/web/src/routes/{-$locale}/` (English unprefixed, then `/fr`, `/es`); links keep the language with `params={localeParams(locale)}`. Never redirect by the browser's language: the footer links and the language offer let people choose.
+- Pages live in `apps/web/src/routes/{-$locale}/` (English unprefixed, then `/fr`, `/es`); links keep the language with `params={localeParams(locale)}`. Never redirect on the server: a prefixed address is always honoured, and only unprefixed English pages move, in the browser, to the saved or browser language (`LanguageSwitch`, docs/I18N.md).
 - Content (items, articles, user posts) stays in the language it was written in, marked with `lang`.
 - Language rules (`localizedPath`, `negotiate`, `LOCALES`…) are imported from `@__APP_SLUG__/core/locales`, never straight from `@jgb-solutions/kit/i18n`, whose lists include every language kit knows.
 - Translations are drafted by a model and reviewed by a fluent speaker.

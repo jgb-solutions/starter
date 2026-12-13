@@ -59,7 +59,7 @@ export function localeParams(locale: Locale): { locale: string | undefined } {
   return { locale: locale === DEFAULT_LOCALE ? undefined : locale }
 }
 
-/** Remembers a visitor's choice for a year, so the language offer doesn't come back (privacy page: "Language"). */
+/** Remembers a visitor's language for a year, for the language switch (LanguageSwitch; privacy page: "Language"). */
 export function rememberLocale(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`
 }

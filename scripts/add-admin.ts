@@ -30,7 +30,7 @@ const SIMPLEWEBAUTHN_BROWSER_VERSION = '13.3.0'
  * @jgb-solutions/kit: Better Auth's standard setup (kit/auth), the same in every app. Workspaces take
  * it from the root catalog; this is the version added there when a project's catalog lacks it.
  */
-export const KIT_VERSION = '0.9.0-beta.9'
+export const KIT_VERSION = '0.9.0-beta.13'
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
