@@ -88,6 +88,11 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
   image. Export its files instead (`outputs: type=local,dest=image-files`), run `image-files/app/server`
   from them with the Dockerfile's ENV, and check USER, HEALTHCHECK and ENTRYPOINT in the Dockerfile's text;
   then push the same build (all cached) only after that passes (musivo#345, `scripts/image-smoke.ts`).
+- **`NODE_ENV` stays a run-time read** (`define` in `apps/web/scripts/compile-options.ts`). Without it, Bun's
+  bundler writes in the value it sees at build time, `"development"`, so every `NODE_ENV === 'production'`
+  check in what it bundles is false in production (Bun 1.4.5; Cinetta lost metrics and error reports to it).
+  `compile-options.test.ts` builds a tiny binary with the same options and fails if the value is baked in.
+  An app adopting the compiled server copies both files with `compile.ts`.
 - **Stack traces** point at the built server's code (the source map is embedded), as before.
 - **Bun.serve options** (`idleTimeout`, …): Nitro passes them only from a root `server.ts` entry with a
   default-export object, which these apps don't have; Bun's defaults apply, as before.
