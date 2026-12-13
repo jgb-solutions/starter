@@ -41,8 +41,11 @@ const result = await Bun.build({
   // ESM bytecode: with --compile, Bun stores each module's imports and exports too, so nothing is parsed at start.
   format: 'esm',
   bytecode: true,
-  minify: true,
-  // Errors and Sentry stack traces point at the built server's code, not the minified binary.
+  // Whitespace and syntax only: renamed identifiers would show as one-letter function names in stack traces
+  // and Sentry reports (keepNames doesn't change that), for under 1 MB saved.
+  minify: { whitespace: true, syntax: true },
+  // Embedded in the executable (compressed), so errors point at the built server's lines. Bun also writes
+  // dist/server.map beside it; the image doesn't need it.
   sourcemap: 'linked',
   compile: {
     outfile: OUTFILE,
