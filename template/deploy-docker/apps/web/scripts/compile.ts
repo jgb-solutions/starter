@@ -11,8 +11,10 @@
  *
  * Docs: bun.com/docs/compiler/executables and bun.com/docs/compiler/bytecode. Bytecode is tied to the
  * Bun version that built it, so the binary is always built by the same Bun that the image pins.
+ * The shared options, and why NODE_ENV stays a run-time read: compile-options.ts.
  */
 import { join } from 'node:path'
+import { compileOptions } from './compile-options'
 
 const ROOT = join(import.meta.dir, '..')
 const OUTFILE = join(ROOT, 'dist/server')
@@ -37,13 +39,7 @@ const started = performance.now()
 const result = await Bun.build({
   entrypoints: [ENTRY],
   files: { [ENTRY]: ENTRY_SOURCE },
-  target: 'bun',
-  // ESM bytecode: with --compile, Bun stores each module's imports and exports too, so nothing is parsed at start.
-  format: 'esm',
-  bytecode: true,
-  // Whitespace and syntax only: renamed identifiers would show as one-letter function names in stack traces
-  // and Sentry reports (keepNames doesn't change that), for under 1 MB saved.
-  minify: { whitespace: true, syntax: true },
+  ...compileOptions,
   // Embedded in the executable (compressed), so errors point at the built server's lines. Bun also writes
   // dist/server.map beside it; the image doesn't need it.
   sourcemap: 'linked',
