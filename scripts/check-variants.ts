@@ -52,8 +52,24 @@ for (const f of found) if ('warning' in f && f.warning) console.warn(f.warning)
 /** Named checks, or every pull-request check (the all-add-ons ones with --nightly). */
 const variants = chosen.length ? found.flatMap((f) => ('name' in f ? [f.name] : [])) : nightly ? NIGHTLY_CHECKS : PULL_REQUEST_CHECKS
 
+/**
+ * drizzle-kit on Bun (`bun --bun drizzle-kit generate`): it must run, and on a fresh project write no
+ * migration, since the layers' migrations match their schema.
+ */
+const MIGRATIONS_MATCH = `
+const files = () => [...new Bun.Glob('drizzle/**').scanSync('.')].sort().join('\\n')
+const before = files()
+await Bun.$\`bun run db:generate\`.quiet()
+if (files() !== before) {
+  console.error('db:generate wrote a new migration: the schema and its migrations differ')
+  process.exit(1)
+}`
+
 const steps: [string, string[], string?][] = [
   ['tools on Bun', ['run', 'check:runtime']],
+  // Bun's own check from the project's CI: no package twice in bun.lock where one version would do.
+  ['lockfile deduped', ['dedupe', '--check']],
+  ['migrations match the schema', ['-e', MIGRATIONS_MATCH], 'apps/web'],
   ['audit', ['run', 'audit']],
   ['lint', ['run', 'lint']],
   ['format', ['run', 'format:check']],
