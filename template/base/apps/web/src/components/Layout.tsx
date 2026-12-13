@@ -8,10 +8,10 @@ import { LanguageSwitcher } from './LanguageSwitcher'
 import { NAV, type NavItem, PHONE_NAV_MAX } from './nav'
 
 /**
- * The language offer shows only after the page is up (it reads the browser's languages), so its code
+ * The language switch runs only after the page is up (it reads the browser's languages), so its code
  * loads separately instead of weighing on every page's first download (the shell budget, check:bundle).
  */
-const LanguageOffer = lazy(() => import('./LanguageOffer').then((m) => ({ default: m.LanguageOffer })))
+const LanguageSwitch = lazy(() => import('./LanguageSwitch').then((m) => ({ default: m.LanguageSwitch })))
 
 /**
  * Page frame: a skip link, the header, main content and the footer. The footer ends with
@@ -22,9 +22,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { t, locale } = useI18n()
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Offers the browser's language when it isn't the page's (never a redirect). */}
+      {/* Moves an unprefixed English page to the saved or browser language, once, in the browser. */}
       <Suspense fallback={null}>
-        <LanguageOffer />
+        <LanguageSwitch />
       </Suspense>
       {/* First stop for keyboard users: jumps past the header (hidden until focused). */}
       <a

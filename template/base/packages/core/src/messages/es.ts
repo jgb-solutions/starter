@@ -45,7 +45,8 @@ export const es = defineCatalog<typeof en>()({
     errors:
       'Cuando algo falla, guardamos detalles técnicos del error, como la página en la que ocurrió y el tipo de navegador, para poder corregirlo. Estos informes no incluyen tu nombre, tu cuenta, tu dirección IP ni tus cookies.',
     languageHeading: 'Idioma',
-    language: 'Cuando eliges un idioma, una cookie lo recuerda durante un año. Solo guarda el código del idioma.',
+    language:
+      'Una cookie recuerda tu idioma durante un año: el que eliges o el de tu navegador cuando cambiamos a él. Solo guarda el código del idioma.',
   },
   messages: {
     notFoundTitle: 'Página no encontrada',

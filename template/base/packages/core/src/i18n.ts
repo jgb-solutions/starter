@@ -29,13 +29,3 @@ export function loadMessages(locale: Locale): Promise<Translation> {
 
 /** og:locale for each language (language_TERRITORY, as Facebook expects). */
 export const OG_LOCALE: Record<Locale, string> = { en: 'en_US', fr: 'fr_FR', es: 'es_ES' }
-
-/**
- * The bar that offers a visitor their browser's language, written in that language (the page's
- * own catalog is another language's, so the bar can't use it). Short on purpose: three short strings per language.
- */
-export const LANGUAGE_OFFER: Record<Locale, { text: string; switch: string; dismiss: string }> = {
-  en: { text: 'This page is also in English.', switch: 'Read it in English', dismiss: 'No thanks' },
-  fr: { text: 'Cette page existe aussi en français.', switch: 'La lire en français', dismiss: 'Non merci' },
-  es: { text: 'Esta página también está en español.', switch: 'Leerla en español', dismiss: 'No, gracias' },
-}
