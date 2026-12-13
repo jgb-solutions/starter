@@ -99,7 +99,8 @@ const ENCODINGS = [
  */
 export async function archivedAsset(archiveDir: string, pathname: string, acceptEncoding = ''): Promise<Response | null> {
   const name = pathname.slice('/assets/'.length)
-  if (!pathname.startsWith('/assets/') || !ASSET_NAME.test(name) || name.endsWith('.partial')) return null
+  // A name starting with a dot (`..`, hidden files) is never a build file: Bun.file would open the folder above.
+  if (!pathname.startsWith('/assets/') || !ASSET_NAME.test(name) || name.startsWith('.') || name.endsWith('.partial')) return null
   const ext = name.slice(name.lastIndexOf('.') + 1)
   if (ext === 'br' || ext === 'gz') return null
   const accepted = acceptEncoding.toLowerCase()
