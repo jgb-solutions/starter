@@ -57,6 +57,13 @@ export async function smokeImage(tag: string, log: (line: string) => void): Prom
     check(Boolean(home?.ok) && html.includes('<h1'), 'GET / renders the home page', String(home?.status))
     check(Boolean((await get('/api/health'))?.ok), 'GET /api/health answers 200 (the database is open)')
     check(Boolean((await get('/robots.txt'))?.ok), 'GET /robots.txt (a public file) answers 200')
+    // The binary serves public files from beside itself (AOT builds changed where files are looked for).
+    const favicon = await get('/favicon.ico')
+    check(
+      favicon?.ok === true && (await favicon.arrayBuffer()).byteLength > 0,
+      'GET /favicon.ico (a public file) answers 200',
+      String(favicon?.status),
+    )
     // A share card drawn by the compiled server (src/server/share-cards.ts): the native renderer and the
     // fonts in CARDY_DIR work in the image.
     const card = await get('/og/fr/page/home.png')
