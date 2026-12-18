@@ -4,7 +4,7 @@
 # Bun and the compiled server with its bytecode (apps/web/scripts/compile.ts, docs/BUN-COMPILE.md), beside the
 # static files and migrations, with the SQLite file in /data (a bind mount of /srv/apps/<app>/data); new
 # migrations apply at start.
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.5.0 AS build
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 # bun patch files (package.json patchedDependencies, patches/README.md), applied by the install below.
