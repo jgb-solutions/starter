@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 # The production image for your own server, built by CI (.github/workflows/ci.yml, job "image") and rolled out
 # by Dokploy (an Application, apps/web/README.md); the server never builds. Runs one executable, /app/server:
-# Bun and the compiled server with its bytecode (apps/web/scripts/compile.ts, docs/BUN-COMPILE.md), beside the
+# Bun and the server compiled ahead of time to machine code (apps/web/scripts/compile.ts, docs/BUN-COMPILE.md), beside the
 # static files and migrations, with the SQLite file in /data (a bind mount of /srv/apps/<app>/data); new
 # migrations apply at start.
-FROM oven/bun:1.4.5 AS build
+FROM oven/bun:1.5.0 AS build
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 # bun patch files (package.json patchedDependencies, patches/README.md), applied by the install below.
@@ -22,8 +22,8 @@ COPY . .
 ARG VITE_CF_ANALYTICS_TOKEN=""
 ARG VITE_SENTRY_DSN=""
 ENV VITE_CF_ANALYTICS_TOKEN=$VITE_CF_ANALYTICS_TOKEN VITE_SENTRY_DSN=$VITE_SENTRY_DSN
-# The site (vite build), then the server compiled into apps/web/dist/server by this same Bun: the bytecode
-# only runs on the Bun version that made it.
+# The site (vite build), then the server compiled into apps/web/dist/server by this same Bun: AOT can't
+# cross-compile, so it builds on this stage's own architecture (linux x64).
 RUN cd apps/web && bun run build && bun run compile
 # Share cards' fonts, emoji art and this platform's takumi renderer, for /app/cardy (src/server/share-cards.ts).
 RUN cd apps/web && bun scripts/cardy-files.ts /out/cardy
