@@ -102,6 +102,8 @@ flag from the docs: they can run ahead of the release.
 - **Bun.serve options** (`idleTimeout`, …): Nitro passes them only from a root `server.ts` entry with a
   default-export object, which these apps don't have; Bun's defaults apply, as before.
 
+- **`aotAllowCodeFromDisk` is on:** takumi (share cards) loads its renderer with a computed `require` of `TAKUMI_CORE_TARGET`, a `.node` file beside the binary. AOT refuses code that isn't in the executable unless this is set (found by CI: share cards returned 500 without it). It makes the binary somewhat larger and slower.
+
 ## Later
 
 - `--trim`: with AOT it saved only 0.4 MB in the benchmark; not used.

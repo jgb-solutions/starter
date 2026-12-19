@@ -24,4 +24,5 @@ export const compileOptions = {
  * The `compile` settings besides the output file: `aot` is `bun compile` (`bun build --compile --aot`), JavaScript
  * compiled to machine code at build time. It can't cross-compile, so the image builds on its own architecture.
  */
-export const compileSettings = { aot: true } as const
+/** `aotAllowCodeFromDisk`: takumi (share cards) loads its renderer with a computed require of TAKUMI_CORE_TARGET, a .node file beside the binary; AOT refuses code from disk unless this is on. */
+export const compileSettings = { aot: true, aotAllowCodeFromDisk: true } as const
