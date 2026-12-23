@@ -18,7 +18,10 @@
     }
   },
   "overrides": {
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "simple-plist": {
+      "plist": "5.0.1"
+    }
   },
   "patchedDependencies": {
     "@tanstack/react-router@1.171.0": "patches/@tanstack%2Freact-router@1.171.0.patch"
