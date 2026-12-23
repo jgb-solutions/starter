@@ -1,7 +1,7 @@
-# The compiled server (`bun build --compile --bytecode`)
+# The compiled server (`bun compile`, ahead-of-time)
 
-TanStack-on-Bun runs in production as **one executable**: Bun itself plus the server's code and its
-bytecode, made from the build by `apps/web/scripts/compile.ts` (`bun run compile` → `apps/web/dist/server`).
+TanStack-on-Bun runs in production as **one executable**: Bun itself plus the server's code compiled to
+machine code ahead of time (`bun compile` = `bun build --compile --aot`), made from the build by `apps/web/scripts/compile.ts` (`bun run compile` → `apps/web/dist/server`).
 The image holds that file, the static files, the migrations and nothing else: no Bun install, no
 node_modules, no shell (a distroless base). The browser tests run the same file.
 
@@ -10,15 +10,20 @@ compiling its JavaScript, it uses less memory, and the image is smaller and has 
 Measured on the starter: see the table in the pull request that brought it (starter, "Compile the Bun
 server into one binary"), and record each app's own before and after when it adopts this.
 
-Docs: [single-file executables](https://bun.com/docs/compiler/executables),
-[bytecode caching](https://bun.com/docs/compiler/bytecode). Check `bun build --help` before using a flag
-from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile` aren't in Bun 1.4.5).
+**Why AOT, not bytecode** (Control Center's benchmark on Cinetta, 2026-12-18, 3 CPU container): Bun 1.4.5 bytecode: 150 MB
+binary, idle 103 MB, peak 294 MB, JSON route 2,823 req/s. Bun 1.5.0 bytecode: 201 MB, 1,733 req/s. Bun 1.5.0 AOT: 139 MB, idle
+73 MB, peak 117 MB, 2,718 req/s, static files served correctly; the cost is build time (about 17 s against 4 s). AOT can't
+cross-compile, so the image compiles on its own architecture (linux x64). With AOT, modules and `--asset` files keep their
+on-disk layout, and `.env` and `bunfig.toml` are not read.
+
+Docs: [single-file executables](https://bun.com/docs/compiler/executables). Check `bun build --help` before using a
+flag from the docs: they can run ahead of the release.
 
 ## How it fits together
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Compile | `apps/web/scripts/compile.ts` | `Bun.build` with `compile`, `bytecode`, `format: 'esm'`, whitespace and syntax minifying (identifier names kept for readable stack traces), an embedded source map, and no `.env` or `bunfig.toml` loading at run time. Its entry (kept in memory) runs the healthcheck or imports `.output/server/index.mjs`. |
+| Compile | `apps/web/scripts/compile.ts` | `Bun.build` with `compile: { aot: true }` (no `bytecode`), `format: 'esm'`, whitespace and syntax minifying (identifier names kept for readable stack traces), an embedded source map, and no `.env` or `bunfig.toml` loading at run time. Its entry (kept in memory) runs the healthcheck or imports `.output/server/index.mjs`. |
 | Static files | `src/platform/startup.ts` | Nitro looks for `.output/public` next to its own module, which is inside the executable (`/$bunfs/…`); the plugin points it at the files on disk. `PUBLIC_DIR` moves them. |
 | Healthcheck | `src/platform/healthcheck.ts` | No `bun -e` or curl in the image: `HEALTHCHECK CMD ["/app/server", "--healthcheck"]` asks `/api/health` on its own port and exits 0 or 1. |
 | Image | `Dockerfile` | Build stage `oven/bun:<version>` runs `bun run build && bun run compile`; the runtime stage is `gcr.io/distroless/base-nossl-debian13` (pinned by digest), `USER 1000:1000`, `ENTRYPOINT ["/app/server"]`. |
@@ -70,9 +75,9 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
 
 ## Things to know
 
-- **Bytecode is tied to the Bun version** that made it. The Dockerfile builds and compiles with the same
-  pinned `oven/bun` image, so a Bun upgrade is a rebuild, never a copied binary. A mismatch is not an error:
-  Bun falls back to parsing the source (slower start, same behaviour).
+- **AOT output is tied to the machine and Bun that made it** (no cross-compiling). The Dockerfile builds and
+  compiles with the same pinned `oven/bun` image on the target architecture, so a Bun upgrade is a rebuild,
+  never a copied binary. `--explain` lists code that compiled to a slow path.
 - **The data volume stays writable:** the image runs as UID 1000, the `bun` user of the old `oven/bun`
   images, so `/srv/apps/<app>/data` keeps its owner.
 - **Settings come from the environment only.** The binary doesn't read `.env` or `bunfig.toml` at run time
@@ -97,9 +102,10 @@ from the docs: they run ahead of the release (`--aot`, `--trim` and `bun compile
 - **Bun.serve options** (`idleTimeout`, …): Nitro passes them only from a root `server.ts` entry with a
   default-export object, which these apps don't have; Bun's defaults apply, as before.
 
+- **`aotAllowCodeFromDisk` is on:** takumi (share cards) loads its renderer with a computed `require` of `TAKUMI_CORE_TARGET`, a `.node` file beside the binary. AOT refuses code that isn't in the executable unless this is set (found by CI: share cards returned 500 without it). It makes the binary somewhat larger and slower.
+
 ## Later
 
-- `--bytecode-order` (record which functions the start uses, then lay the bytecode out by it): worth
-  trying per app once the binary is in; record the profile in CI by starting the binary and loading `/`.
-- `--aot` / `bun compile` (machine code at build time) when it ships in a stable Bun release (on watch for
-  Bun 1.5): measure it the same way before switching.
+- `--trim`: with AOT it saved only 0.4 MB in the benchmark; not used.
+- `--aot-record-order` / `--aot-order` (lay the code out by what the start uses): worth trying per app
+  once the binary is in.

@@ -1,20 +1,20 @@
 /**
  * Compiles the built server (`bun run build` writes .output/server) into one executable, dist/server:
- * Bun itself, the server code and its bytecode in a single file. The image runs it (Dockerfile) and so do
+ * Bun itself and the server code, compiled ahead of time to machine code (`bun compile`), in a single file. The image runs it (Dockerfile) and so do
  * the browser tests (playwright.config.ts), so they test what production runs.
  *   bun run build && bun run compile && ./dist/server
  *
- * Why: the server starts without reading, parsing or compiling its JavaScript (the bytecode is made
+ * Why: the server starts without reading, parsing or compiling its JavaScript (it is compiled
  * here), uses less memory, and the image needs no Bun, no node_modules and no shell (docs/BUN-COMPILE.md
  * has the numbers). The static files stay on disk in .output/public, beside it: Nitro serves them from
  * there (src/platform/startup.ts), and the assets archive and the purge after a deploy read them.
  *
- * Docs: bun.com/docs/compiler/executables and bun.com/docs/compiler/bytecode. Bytecode is tied to the
- * Bun version that built it, so the binary is always built by the same Bun that the image pins.
+ * Docs: bun.com/docs/compiler/executables. AOT can't cross-compile, so the binary is built on the image's
+ * own platform by the Bun the image pins.
  * The shared options, and why NODE_ENV stays a run-time read: compile-options.ts.
  */
 import { join } from 'node:path'
-import { compileOptions } from './compile-options'
+import { compileOptions, compileSettings } from './compile-options'
 
 const ROOT = join(import.meta.dir, '..')
 const OUTFILE = join(ROOT, 'dist/server')
@@ -44,6 +44,7 @@ const result = await Bun.build({
   // dist/server.map beside it; the image doesn't need it.
   sourcemap: 'linked',
   compile: {
+    ...compileSettings,
     outfile: OUTFILE,
     // Settings come from the container's environment only: a stray .env or bunfig.toml in the working
     // folder must not change production (and the start skips looking for them).
