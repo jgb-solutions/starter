@@ -12,3 +12,19 @@ test('share buttons link to each platform with the page URL', async ({ page }) =
   await expect(page.getByRole('link', { name: 'Share by email' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible()
 })
+
+test('on a phone the share buttons stand in two even rows of four', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: () => Promise.resolve() })
+  })
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, '/')
+    await expect(page.locator('.share-btn')).toHaveCount(8)
+    const tops = await page
+      .locator('.share-btn')
+      .evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().top)))
+    const rows = [...new Set(tops)].map((top) => tops.filter((other) => other === top).length)
+    expect(rows, `${width}`).toEqual([4, 4])
+  }
+})
