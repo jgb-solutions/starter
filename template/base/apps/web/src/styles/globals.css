@@ -161,6 +161,37 @@
     font-size: 0.875rem;
     color: var(--color-brand);
   }
+  /* Beside the list, as close as its buttons are to each other. */
+  .share-more {
+    margin-left: -0.25rem;
+  }
+  /* On a phone: the heading, then two even rows of four instead of seven and one left over. */
+  @media (max-width: 30rem) {
+    .share {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.5rem;
+    }
+    .share-list {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      justify-items: center;
+    }
+    .share .share-more {
+      grid-area: 1 / 2;
+      margin-left: 0;
+    }
+    /* As tall as that button, which only comes once the browser says it can share: nothing below moves. */
+    .share-label {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+    }
+    .share-copied {
+      grid-column: 1 / -1;
+    }
+  }
 
   /* The 404 page (src/components/PageMessage.tsx): "404" whose zero is a compass that can't find north.
      A placeholder: draw each site's own idea here instead (CSS only, docs/LESSONS.md, "404 pages"). */

@@ -78,6 +78,20 @@ export function ShareButtons({ url, title, image, label, className = '' }: Props
     }
   }
 
+  // A phone shows rows of four (globals.css). With Pinterest the list already has eight, so the share sheet's
+  // button stands beside the heading; without it, it's the eighth.
+  const more = (
+    <button
+      type="button"
+      className={image ? 'share-btn share-more' : 'share-btn'}
+      onClick={() => navigator.share({ title, url }).catch(() => {})}
+      aria-label={t('share.more')}
+      title={t('share.more')}
+    >
+      <Icon name="share" />
+    </button>
+  )
+
   return (
     <div className={`share ${className}`}>
       {heading && <p className="share-label">{heading}</p>}
@@ -112,20 +126,9 @@ export function ShareButtons({ url, title, image, label, className = '' }: Props
             <Icon name="link" />
           </button>
         </li>
-        {canShare && (
-          <li>
-            <button
-              type="button"
-              className="share-btn"
-              onClick={() => navigator.share({ title, url }).catch(() => {})}
-              aria-label={t('share.more')}
-              title={t('share.more')}
-            >
-              <Icon name="share" />
-            </button>
-          </li>
-        )}
+        {canShare && !image && <li>{more}</li>}
       </ul>
+      {canShare && image && more}
       <p className="sr-only" role="status" aria-live="polite">
         {copied ? t('share.copied') : ''}
       </p>
