@@ -89,6 +89,7 @@ export const accountsEn = {
     TOO_MANY_REQUESTS: 'Too many tries. Wait a minute and try again.',
     AUTH_CANCELLED: 'No passkey was used. Try again, or sign in with your password.',
     PASSKEY_NOT_FOUND: "This passkey isn't on any account here. Sign in with your password.",
+    REAUTH_REQUIRED: 'For your safety, sign out, sign in again without a passkey, then remove this one within 5 minutes.',
     ACCOUNT_NOT_LINKED:
       'An account with this address already exists. Sign in with your password, then connect Google from your account page.',
     GOOGLE_ALREADY_LINKED: 'This Google account is already connected to another account here.',
