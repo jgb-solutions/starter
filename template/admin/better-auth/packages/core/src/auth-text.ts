@@ -23,6 +23,8 @@ export const AUTH_ERROR_CODES = [
   'TOO_MANY_REQUESTS',
   'AUTH_CANCELLED',
   'PASSKEY_NOT_FOUND',
+  // Removing a passkey asks for a sign-in from the last five minutes
+  'REAUTH_REQUIRED',
   ACCOUNT_NOT_LINKED,
   GOOGLE_ALREADY_LINKED,
   GOOGLE_EMAIL_NOT_CONFIRMED,

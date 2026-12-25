@@ -83,6 +83,7 @@ export const accountsEs = defineCatalog<typeof accountsEn>()({
     TOO_MANY_REQUESTS: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
     AUTH_CANCELLED: 'No se usó ninguna llave de acceso. Inténtalo de nuevo o inicia sesión con tu contraseña.',
     PASSKEY_NOT_FOUND: 'Esta llave de acceso no pertenece a ninguna cuenta aquí. Inicia sesión con tu contraseña.',
+    REAUTH_REQUIRED: 'Por tu seguridad, cierra la sesión, vuelve a entrar sin llave de acceso y quita esta en los 5 minutos siguientes.',
     ACCOUNT_NOT_LINKED:
       'Ya existe una cuenta con esta dirección. Inicia sesión con tu contraseña y luego conecta Google desde la página de tu cuenta.',
     GOOGLE_ALREADY_LINKED: 'Esta cuenta de Google ya está conectada a otra cuenta aquí.',

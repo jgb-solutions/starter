@@ -143,6 +143,10 @@ test('a passkey added on the account page signs in without the password', async 
   await page.getByRole('button', { name: t('signIn.passkey') }).click()
   await page.waitForURL(/\/account$/)
   await expect(page.getByTestId('account-name')).toHaveText(username)
+
+  // Just signed in, so it can be removed (after five minutes the page asks to sign in again)
+  await page.getByRole('button', { name: t('account.removePasskey'), exact: true }).click()
+  await expect(page.getByText(t('account.noPasskeys'))).toBeVisible()
 })
 
 test('a forgotten password: the admin sets a new one, and only that one works', async ({ page, browser }) => {

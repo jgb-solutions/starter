@@ -30,7 +30,9 @@ const SIMPLEWEBAUTHN_BROWSER_VERSION = '13.3.0'
  * @jgb-solutions/kit: Better Auth's standard setup (kit/auth), the same in every app. Workspaces take
  * it from the root catalog; this is the version added there when a project's catalog lacks it.
  */
-export const KIT_VERSION = '0.9.0-beta.13'
+export const KIT_VERSION = '0.9.0-beta.36'
+/** kit/auth runs on it, and asks for this exact version (an optional peer dependency of the kit). Server only. */
+const EFFECT_VERSION = '4.2.2'
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -231,6 +233,7 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
     '@better-auth/passkey': BETTER_AUTH_VERSION,
     '@simplewebauthn/browser': SIMPLEWEBAUTHN_BROWSER_VERSION,
     '@jgb-solutions/kit': fromCatalog(target, '@jgb-solutions/kit', KIT_VERSION),
+    effect: EFFECT_VERSION,
   })
   // The first admin (and any later one): the first admin signs up, then the maintainer runs admin:promote <username>.
   webPkg.scripts = { ...webPkg.scripts, 'admin:promote': 'bun scripts/admin-promote.ts' }

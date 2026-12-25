@@ -46,6 +46,7 @@ Before changing sign-in, add Better Auth's official skills: `bunx skills add bet
 - Google joins an existing account only when that account's address is confirmed (made with Google): "merge only confirmed". Otherwise someone could sign up first with another person's address and a password they know.
 - Sign-in, sign-up, passkey and password-change requests are rate-limited per IP, counted in the database (serverless hosts keep no memory).
 - Better Auth only answers for the site's own hosts, whatever Host header a request sends.
+- Only the addresses that the pages and the phone app call are answered under `/api/auth`; the rest of the library is a 404 there (`/api/auth/get-session` too: a health check asks for `/api/health`). `openPaths` in `standardAuthOptions` opens another one.
 - The admin panel answers 404 to people without an admin role, and every admin server function checks again on the server. Banned accounts are signed out and treated as signed out.
 - Pages for one person (`/admin`, `/account`, `/sign-in`, `/sign-up`) and every page served to a signed-in visitor answer `private, no-store` (`src/server/private-pages.ts`), and so do per-person RPC answers.
 
@@ -73,6 +74,8 @@ With the Expo app (`apps/mobile`), sign-in is already set up: `apps/mobile/src/l
 ## Passkeys
 
 Signed-in people add a passkey on `/account` ("Add a passkey"), then use "Sign in with a passkey" on `/sign-in`. A passkey belongs to the host it was made on: one made on the live site doesn't work on a preview or on `localhost`, and the reverse. There's nothing to set: the passkey plugin takes the relying party from the request's host, one of the preset's trusted hosts (`passkeyOrigin: 'request'` in `src/server/auth/auth.ts`). The `passkey` table is in `src/db/auth-schema.ts`. The E2E test signs in with a virtual authenticator on `localhost`, because browsers refuse passkeys on an IP address.
+
+Removing a passkey asks for a sign-in from the last five minutes, and not one with a passkey added in the last seven days; otherwise `/account` says what to do.
 
 ## Google sign-in
 
