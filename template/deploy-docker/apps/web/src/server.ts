@@ -10,6 +10,7 @@ import { purgeChangedAfterDeploy } from './platform/deploy-purge'
 import { redis } from './platform/redis'
 import { closeAll, createShutdown, jobTracker, onShutdown, signalTakeover } from './platform/shutdown'
 import { pageCacheHeaders } from './server/cache-policy'
+import { forTheLog } from './server/errors'
 import { isPerPerson, PRIVATE_HEADERS } from './server/private-pages'
 import { getRouter } from './router'
 import { router as rpcRouter } from './server/rpc/router'
@@ -50,7 +51,7 @@ if (process.env.JOBS !== 'off') {
           try {
             await jobs.track(appMetrics.timeJob(name, job.run))
           } catch (error) {
-            console.error(`job ${name} failed`, error)
+            console.error(`job ${name} failed:`, forTheLog(error))
           }
         },
         { tz: 'UTC' },
@@ -117,7 +118,7 @@ async function afterDeploy(): Promise<void> {
 }
 
 if (import.meta.env.PROD && process.env.E2E !== '1') {
-  afterDeploy().catch((error: unknown) => console.error('after-deploy tasks failed', error))
+  afterDeploy().catch((error: unknown) => console.error('after-deploy tasks failed:', forTheLog(error)))
 }
 
 /**

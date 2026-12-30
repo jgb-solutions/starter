@@ -255,7 +255,10 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
     (t) =>
       t.includes('class ForbiddenError')
         ? t
-        : `${t.trimEnd()}\n\n/** The caller is not signed in, or may not do this. */\nexport class ForbiddenError extends ForThePerson {\n  constructor(message = 'You are not allowed to do this.') {\n    super(message)\n    this.name = 'ForbiddenError'\n  }\n}\n`,
+        : // A project from before 2026-12-30: its errors.ts needs the template's (ForThePerson, forTheLog) first
+          !t.includes('class ForThePerson')
+          ? null
+          : `${t.trimEnd()}\n\n/** The caller is not signed in, or may not do this. */\nexport class ForbiddenError extends ForThePerson {\n  constructor(message = 'You are not allowed to do this.') {\n    super(message)\n    this.name = 'ForbiddenError'\n  }\n}\n`,
     warnings,
     'Errors',
   )

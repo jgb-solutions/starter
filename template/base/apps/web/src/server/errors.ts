@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/server'
+import { UNEXPECTED } from '@/lib/plain-error'
 
 /** An error whose message was written for the person on the page. Every other message stays on the server. */
 class ForThePerson extends Error {}
@@ -19,7 +20,7 @@ const isRefusal = (error: unknown) => error instanceof ORPCError && EXPECTED.has
 export const isFault = (error: unknown): boolean => !(error instanceof ForThePerson || isRefusal(error))
 
 /** What a browser hears of an error: our own words for bad input or a refusal, one plain sentence for all the rest. */
-export const forThePage = (error: unknown): unknown => (isFault(error) ? new Error('Something went wrong.') : error)
+export const forThePage = (error: unknown): unknown => (isFault(error) ? new Error(UNEXPECTED) : error)
 
 /** An error's message, without the values a failed query was asked with (src/db/index.ts takes them out already). */
 export const messageOf = (error: Error): string => error.message.replace(/\nparams: [^]*$/, '')
