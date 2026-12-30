@@ -1,5 +1,5 @@
 import { expect, open, test } from './fixtures'
-import { ensureAdmin, freshUsername, signIn, signInAsAdmin, signUpByApi, t } from './auth-helpers'
+import { ensureAdmin, freshUsername, promoteByScript, signIn, signInAsAdmin, signUpByApi, t } from './auth-helpers'
 import { accessToken, passAccess } from './cf-access'
 import { E2E_ADMIN } from './env'
 
@@ -77,4 +77,21 @@ test('and if a reload was just tried, it says so instead, with a way back', asyn
     .click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('admin.accessEnded'))
   await expect(page.getByRole('link', { name: t('admin.signInAgain') })).toBeVisible()
+})
+
+// admin:promote writes the role as a list ("user,admin"): the select must still say Admin.
+test('a promoted account shows as Admin, and suspending it leaves the role', async ({ page }) => {
+  const username = freshUsername('promoted')
+  await signUpByApi({ username, password: 'a-long-enough-password' })
+  promoteByScript(username)
+  await signInAsAdmin(page)
+  await open(page, `/admin/users?q=${encodeURIComponent(username)}`)
+  const row = page.getByTestId('user-row').filter({ hasText: username })
+  await expect(row.getByLabel(t('admin.role'))).toHaveValue('admin')
+  await row.getByRole('button', { name: t('admin.ban') }).click()
+  await expect(row).toContainText(t('admin.banned'))
+  await row.getByRole('button', { name: t('admin.unban') }).click()
+  await expect(row).not.toContainText(t('admin.banned'))
+  await page.reload()
+  await expect(row.getByLabel(t('admin.role'))).toHaveValue('admin')
 })
