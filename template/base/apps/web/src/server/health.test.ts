@@ -25,7 +25,7 @@ test('a probe that hangs times out', async () => {
   expect(health.checks.database).toMatchObject({ ok: false, error: 'timed out' })
 })
 
-test('the public answer is only { ok }, from the required probes alone', async () => {
+test('the public answer is ok and the commit, from the required probes alone', async () => {
   let optionalCalls = 0
   const handle = healthHandler({
     probes: { database: fine, dragonfly: async () => void optionalCalls++ },
@@ -36,7 +36,7 @@ test('the public answer is only { ok }, from the required probes alone', async (
   for (const answer of [await handle(request()), await handle(request('wrong'))]) {
     expect(answer.status).toBe(200)
     expect(answer.headers.get('cache-control')).toBe('no-store')
-    expect(await answer.json()).toEqual({ ok: true })
+    expect(await answer.json()).toEqual({ ok: true, commit: null })
   }
   expect(optionalCalls).toBe(0)
 })
@@ -45,7 +45,7 @@ test('the public answer is 503 when the database is down', async () => {
   const handle = healthHandler({ probes: { database: broken }, required: ['database'], token: undefined, version: null })
   const answer = await handle(request())
   expect(answer.status).toBe(503)
-  expect(await answer.json()).toEqual({ ok: false })
+  expect(await answer.json()).toEqual({ ok: false, commit: null })
 })
 
 test('the token gets every check and the release, cached for a while', async () => {
@@ -72,11 +72,16 @@ test('the token gets every check and the release, cached for a while', async () 
 
 test('without HEALTH_TOKEN set, no header unlocks the detail', async () => {
   const handle = healthHandler({ probes: { database: fine }, required: ['database'], token: undefined, version: 'abc123' })
-  expect(await (await handle(request('anything'))).json()).toEqual({ ok: true })
+  expect(await (await handle(request('anything'))).json()).toEqual({ ok: true, commit: null })
 })
 
 test('sameToken compares exactly', async () => {
   expect(await sameToken('a-token', 'a-token')).toBe(true)
   expect(await sameToken('a-token', 'a-tokeN')).toBe(false)
   expect(await sameToken('', 'a-token')).toBe(false)
+})
+
+test('the public answer names the commit of the running build', async () => {
+  const handle = healthHandler({ probes: { database: fine }, required: ['database'], token: undefined, version: 'v1', commit: 'abc123' })
+  expect(await (await handle(request())).json()).toEqual({ ok: true, commit: 'abc123' })
 })

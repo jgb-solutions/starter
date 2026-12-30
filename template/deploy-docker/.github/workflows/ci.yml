@@ -12,6 +12,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['*.md', 'docs/**', 'branding/**', '.claude/**', '.vscode/**', '.gitignore', 'LICENSE']
 
+# The workflow's token only reads the code.
+permissions:
+  contents: read
+
 # Time limits: a job waits for a free runner slot inside its first step, and that wait
 # counts against the job's limit. So each job's limit is a 60-minute safety net, and the real limits sit
 # on the steps that can hang: build 5, browser tests 12, image 15, Worker deploy 5.
@@ -115,12 +119,19 @@ jobs:
           cache-to: ${{ env.PUSH == 'true' && format('type=registry,ref={0}:buildcache,mode=max', env.IMAGE) || '' }}
 
   # Runs only when every test job and the image passed: a red check or browser test never moves :latest and
-  # never deploys. On main it points :latest at this commit's image (no rebuild), then calls Dokploy's deploy
-  # hook. On pull requests it only says what main would do, so the job graph shows the gate.
+  # never deploys. On main it points :latest at this commit's image (no rebuild), calls Dokploy's deploy
+  # hook, and is done only when the live site answers as this commit and its pages load
+  # (apps/web/scripts/verify-deploy.ts). Then the image is tagged :live-<sha>, which the Rollback workflow
+  # goes back to. On pull requests it only says what main would do, so the job graph shows the gate.
   deploy:
     needs: [check, e2e, image]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # One change to production at a time, shared with rollback.yml; waiting runs queue instead of being
+    # cancelled. Each pull request's dry run has its own group.
+    concurrency:
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'production' || format('dry-run-{0}', github.run_id) }}
+      queue: max
     env:
       LIVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
       IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/__APP_SLUG__
@@ -158,9 +169,18 @@ jobs:
       - name: Move :latest to this commit (no rebuild)
         if: steps.latest.outputs.go == 'true'
         timeout-minutes: 5
-        run: docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:bad-$GITHUB_SHA" > /dev/null 2>&1; then
+            echo "::error::This commit was rolled back from: merge a revert or a fix, don't deploy it again."
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE:$GITHUB_SHA"
+
+      - if: steps.latest.outputs.go == 'true'
+        uses: oven-sh/setup-bun@v2
 
       - name: Deploy (Dokploy pulls :latest)
+        id: hook
         if: steps.latest.outputs.go == 'true'
         timeout-minutes: 5
         env:
@@ -170,5 +190,22 @@ jobs:
             echo "::notice::DOKPLOY_DEPLOY_HOOK_URL isn't set yet: :latest moved, deploy not triggered."
             exit 0
           fi
-          curl -fsS -X POST "$HOOK" -o /dev/null
+          # -s without -S: curl's own error text would put the hook's host in the log.
+          curl -fs --max-time 60 -X POST "$HOOK" -o /dev/null || { echo "::error::The deploy hook didn't accept the call."; exit 1; }
+          echo "triggered=true" >> "$GITHUB_OUTPUT"
           echo "Deploy triggered for ${GITHUB_SHA}"
+
+      # The hook only starts the deploy. A red step here means production is not on this commit, or its
+      # pages are broken: see docs/RUNBOOK.md.
+      - name: Is it live and working?
+        if: steps.hook.outputs.triggered == 'true'
+        timeout-minutes: 15
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: bun apps/web/scripts/verify-deploy.ts
+
+      - name: Remember it was live (for rollbacks)
+        if: steps.hook.outputs.triggered == 'true'
+        timeout-minutes: 5
+        run: docker buildx imagetools create --tag "$IMAGE:live-$GITHUB_SHA" "$IMAGE:latest"

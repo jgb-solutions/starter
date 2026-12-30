@@ -1,8 +1,10 @@
 /**
  * What /api/health answers (public pages never describe
  * the infrastructure).
- * - Everyone: `{ ok }`, from the required probes alone (the database), 503 when one fails. Uptime
- *   checks and the container's HEALTHCHECK read this.
+ * - Everyone: `{ ok, commit }`. `ok` is from the required probes alone (the database), 503 when one
+ *   fails: uptime checks and the container's HEALTHCHECK read it. `commit` is the commit the running
+ *   build was made from (null when unknown): a deploy or rollback is done only when it answers the
+ *   expected one (scripts/verify-deploy.ts).
  * - With `x-health-token: <HEALTH_TOKEN>` (a monitoring dashboard): every probe in
  *   parallel, each within TIMEOUT_MS and timed, plus the release. An optional probe failing (Dragonfly,
  *   search) makes the site slower, not broken: `degraded`, still 200. The detail is kept
@@ -77,20 +79,21 @@ type Setup = {
   required: readonly string[]
   token: string | undefined
   version: string | null
+  commit?: string | null
   now?: () => number
 }
 
-/** The /api/health handler: public `{ ok }`, or the detail for the token. */
-export function healthHandler({ probes, required, token, version, now = Date.now }: Setup) {
+/** The /api/health handler: public `{ ok, commit }`, or also the detail for the token. */
+export function healthHandler({ probes, required, token, version, commit = null, now = Date.now }: Setup) {
   let detail: { at: number; health: Promise<Health> } | undefined
   return async (request: Request): Promise<Response> => {
     if (await hasHealthToken(request, token)) {
       if (!detail || now() - detail.at > DETAIL_CACHE_MS) detail = { at: now(), health: checkHealth(probes, required, { version }) }
       const health = await detail.health
-      return Response.json(health, { status: health.ok ? 200 : 503, headers: NO_STORE })
+      return Response.json({ ...health, commit }, { status: health.ok ? 200 : 503, headers: NO_STORE })
     }
     const publicProbes = Object.fromEntries(Object.entries(probes).filter(([name]) => required.includes(name)))
     const { ok } = await checkHealth(publicProbes, required)
-    return Response.json({ ok }, { status: ok ? 200 : 503, headers: NO_STORE })
+    return Response.json({ ok, commit }, { status: ok ? 200 : 503, headers: NO_STORE })
   }
 }

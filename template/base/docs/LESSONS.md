@@ -4,6 +4,10 @@ What we learned building and running production sites and apps on this starter (
 
 ## Shipping
 
+- **A deploy is done when the live site answers as the new commit**, not when the hook returns or CI is green. `scripts/verify-deploy.ts` checks `/api/health`'s commit and a few pages; a rollback passes the same check.
+- **Migrations only add, or a rollback breaks.** Older code runs on the newer database: remove or rename in a later release than the code that stopped using it (`scripts/check-migrations.ts`).
+- **A job cut off by a deploy is picked up by the next copy**, not left until its next schedule: record that it started and finished, and run what has no finish when a new copy starts.
+- **A job that writes stops only between writes, and holds its lock until its last write ends.** Releasing it on the stop signal lets the next copy write at the same time.
 - **Turbo hides environment variables a task doesn't list.** After Playwright's browsers moved to an external drive (`PLAYWRIGHT_BROWSERS_PATH` set in the shell profile), every E2E run failed to launch a browser: Turbo's strict env mode doesn't pass unlisted variables to tasks, so Playwright looked in the default cache. Turbo is gone from the template since 2026-12-06: root scripts run each workspace's script with Bun's own workspace runner (`bun run --workspaces --if-present`), which passes the whole environment through. Projects still on Turbo: list such a variable in the task's `passThroughEnv`.
 - **Give each project its own E2E port.** Every project starts with `E2E_PORT = 3100`, so two projects running E2E at the same time (two sessions, or CI and a laptop) test each other's servers: Playwright refuses to start, or worse, the second run's tests hit the first project and fail with nonsense (404s, another site's descriptions). Built in: `scripts/create.ts` picks a port from the project's name (20000–29999) and writes it to `e2e/env.ts`. Projects created before then still have 3100: change it there by hand.
 - **A local `.dev.vars` overrides the E2E build's `vars`** during `vite preview`. Give test-only values their own names (`E2E_ENGINE_SECRET`, read first by the server) so a developer's local secrets can't shadow them.
@@ -131,6 +135,7 @@ What we learned building and running production sites and apps on this starter (
 
 ## Search engines
 
+- **An imported or thin page stays out of the sitemap and is `noindex`** until it has content of its own.
 - Each page sets its title, description, canonical URL, Open Graph image and JSON-LD structured data (for music: `MusicGroup`, `MusicAlbum`, `MusicRecording`, `MusicEvent`, `VideoObject`). Thin pages get `noindex`; search result pages always.
 - JSON-LD loaded after the page (in the browser) still counts: Google reads it. Escape `<` in it.
 - The sitemap is built from the database's index of pages; one file holds at most 50,000 addresses.
@@ -142,6 +147,7 @@ What we learned building and running production sites and apps on this starter (
 
 ## Accounts
 
+- **An admin's role can be a list (`"user,admin"`).** Read it with one helper everywhere (split on commas); `role === 'admin'` in one place hides the admin from that page.
 - **Never home-made sign-in: use Better Auth.** The accounts add-on (`add-admin.ts`, or `--accounts`) brings Better Auth with its tables in the app's own SQLite database, roles, `/admin`, and the same `context.user` for the website's cookie and the app's Bearer token.
 - **A new route only exists for typecheck and knip after a build** regenerates `routeTree.gen.ts`: scripts that add pages must build once at the end.
 - **A sign-in redirect says why, and the click still happens after sign-in.** Sending a visitor to `/sign-in` with no word of why reads as a bug. With the accounts add-on, every redirect passes an allow-listed `reason` (`packages/core/src/sign-in-reason.ts`) that `<SignInNotice>` shows at the top of sign-in and sign-up, never words read from the URL. What they tapped is kept in the tab's memory only (`setPending` with the item's name, for the notice); sign-in runs it once they're in and returns with an allow-listed `#done=<action>`, which `<DoneToastGate>` in the root route turns into a short toast and removes at once, so a reload doesn't repeat it. A button that needs an account links to `/sign-in?reason=…&redirect=…` instead of failing or opening sign-in silently.
@@ -181,6 +187,7 @@ From the review of a large directory site and the template. Its home page was 24
 
 ## Accessibility and quality
 
+- **A test that presses Back waits for the router's own mark that it is ready, and presses once.** Pressing early or retrying goes back twice and fails at random.
 - **Sideways lists get ‹ › arrows, never a scrollbar.** Every horizontal list uses `ScrollRow` (`src/components/ScrollRow.tsx`): scrollbar hidden but still scrollable (swipe, trackpad, snap), 44 px buttons at the top right on the heading's line with aria-labels and `aria-controls`, each moving the visible width minus one item (smooth unless reduced motion), disabled at their end and hidden (space kept) when the row fits. `e2e/scroll-row-link-card.spec.ts` checks it. Existing apps switch their rows on their next change.
 - **A card that links is one link, image included.** Clicking a thumbnail that does nothing feels broken. Use `LinkCard` (`src/components/LinkCard.tsx`): the heading's link stretches over the card with `::after`, so screen readers hear one link and other buttons inside stay clickable above it. No nested links, and no `overflow: hidden` on that anchor (WebKit clips the `::after` to it). The E2E clicks the centre of a card's image.
 - **Touch targets at least 24×24 px**, with 24 px between neighbouring links (stacked title and artist links need a gap): Lighthouse's `target-size` check.
@@ -230,6 +237,7 @@ From the review of a large directory site and the template. Its home page was 24
 
 ## Ads (AdSense)
 
+- **No ads on sexual content, decided on the server in one field** every client (website and apps) obeys, never each client's own guess.
 - **One publisher ID covers every subdomain of a root domain:** the root domain's `ads.txt` lists it, and AdSense reads it for subdomains. Each site still needs the `google-adsense-account` meta tag, and the reserved-height `AdSlot` (`src/components/AdSlot.tsx`: script after load and idle, slots filled after the first interaction, near the screen and once consent has an answer, only on the production host). Fill in `ADSENSE` in `packages/core/src/ads.ts`, add AdSense's origins to `security-headers.ts` and an Ads section to the privacy policy in the same change.
 - **Load AdSense's script on every ads page, and fill slots only once consent has an answer** (AdSense's "Consent requirement: Low coverage": most EEA/UK/Swiss requests had no TC string). The script brings Google's consent message; loading it only near a slot and pushing the slot straight after sent the first request before the visitor could answer, and visitors who never scrolled near a slot never saw the message. `AdSlot` now loads the script after load and idle on any page with a slot, and fills a slot near the screen only once `waitForConsent` (`src/lib/ads.ts`) settles: TCF `tcloaded` or `useractioncomplete`, `gdprApplies: false` (at once), or no TCF API within 4 s.
 - **Privacy pages stay general:** say what data, why, how long and who processes it, in plain terms. No tool or product names for your own internals (error trackers, caches, hosts, AI gateways), no hashing or code details, no exact timings, limits or thresholds ("briefly", "for a limited time", "a few days"). Name third parties only where visitors act on them (Google's ads and consent, sign-in providers, where files or streams come from). The template's error-report sentence is the standard wording.

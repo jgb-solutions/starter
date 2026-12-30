@@ -112,6 +112,7 @@ Bun's own tools come first in development. On TanStack-on-Bun the site runs on B
 - Error reports go through the app's own `/api/errors` (the Sentry SDK's `tunnel`) to a Sentry-compatible server such as Bugsink, never straight from the browser to a third party: keep `tunnel` in `src/lib/sentry-client.ts` and the collect-nothing `dataCollection` in every `init`. Setup per app: `docs/ERRORS.md`.
 - Anything new the site collects, stores or shares goes in the privacy policy (`apps/web/src/routes/privacy.tsx`) in the same change.
 - Database changes: edit `apps/web/src/db/schema.ts`, then `bun run db:generate` in `apps/web`. Never edit generated migrations by hand.
+- Migrations only add, so a rollback works: remove or rename a table, column or index in a later release than the code that stopped using it. CI fails on a `DROP` or `RENAME`; the one hand edit allowed is the line `-- destructive-allowed: <why it is safe>` in that migration. How to verify, roll back and restore: `docs/RUNBOOK.md`.
 - The example feature (`items`), its server functions, RPC procedures and home page are placeholders: replace them with the real thing.
 
 ## Workflow

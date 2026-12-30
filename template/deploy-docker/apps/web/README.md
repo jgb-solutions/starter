@@ -40,7 +40,9 @@ One-time setup:
 
 A deploy runs only from main's latest CI run.
 
-**Roll back:** in the Application, set the image to `<user>/__APP_SLUG__:<full sha>` of the last good commit, then Save and Deploy. Set it back to `:latest` once a fix is merged.
+**A deploy is done** only when the `deploy` job has seen the live `/api/health` answer the new commit and the home page, an inner page, a 404 and the sitemap answer as they should. Set the repository variable `SITE_URL` to check another address than `SITE.url`; a firewall in front of the site must let GitHub's runners in.
+
+**Roll back:** Actions → **Rollback** (`docs/RUNBOOK.md`: what it can't undo, and the migration rule).
 
 After every deploy, check the live site (`bun run seo:live`).
 
@@ -48,7 +50,7 @@ After every deploy, check the live site (`bun run seo:live`).
 
 ## Health check
 
-`GET /api/health` answers `{ "ok": true }` (200) when the app and its database (if it has one) answer, and 503 otherwise. Uptime checks and the container's HEALTHCHECK use it. It never describes the infrastructure to the public. With the header `x-health-token: <HEALTH_TOKEN>` it adds every dependency it checked, timed (database, Dragonfly), whether the site is `degraded` (an optional one is down, still 200) and the release (the image's commit). The detail is kept 10 seconds. Set `HEALTH_TOKEN` in Dokploy's Environment tab (a long random value, shared with Admin); without it, the detail stays off. Code: `src/server/health.ts`.
+`GET /api/health` answers `{ "ok": true, "commit": "<sha>" }` (200) when the app and its database (if it has one) answer, and 503 otherwise. Uptime checks and the container's HEALTHCHECK use it. It never describes the infrastructure to the public. With the header `x-health-token: <HEALTH_TOKEN>` it adds every dependency it checked, timed (database, Dragonfly), whether the site is `degraded` (an optional one is down, still 200) and the release (the image's commit). The detail is kept 10 seconds. Set `HEALTH_TOKEN` in Dokploy's Environment tab (a long random value, shared with Admin); without it, the detail stays off. Code: `src/server/health.ts`.
 
 ## Server metrics
 

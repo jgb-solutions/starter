@@ -1,0 +1,36 @@
+name: Verify deploy
+
+# Workers Builds deploys each push to main. This waits until the live site answers as that commit and
+# its pages load (apps/web/scripts/verify-deploy.ts), and fails loudly if it doesn't. Off until the
+# repository variable VERIFY_DEPLOY is `true`: set it once Workers Builds is connected and SITE.url is
+# the live address. Every push runs it, docs-only ones too, because Workers Builds deploys those as well.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push replaces the commit this run waits for.
+concurrency:
+  group: verify-deploy
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: vars.VERIFY_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Is it live and working?
+        timeout-minutes: 25
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          # Workers Builds has to install, build and migrate first.
+          DEPLOY_WAIT_SECONDS: '1200'
+        run: bun apps/web/scripts/verify-deploy.ts

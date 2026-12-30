@@ -55,7 +55,10 @@ export async function smokeImage(tag: string, log: (line: string) => void): Prom
     const home = await get('/')
     const html = home?.ok ? await home.text() : ''
     check(Boolean(home?.ok) && html.includes('<h1'), 'GET / renders the home page', String(home?.status))
-    check(Boolean((await get('/api/health'))?.ok), 'GET /api/health answers 200 (the database is open)')
+    const alive = await get('/api/health')
+    check(Boolean(alive?.ok), 'GET /api/health answers 200 (the database is open)')
+    // check-variants builds with GIT_SHA=check: the deploy check reads the commit from here.
+    check(Boolean((await alive?.text())?.includes('"commit":"check"')), 'GET /api/health names the image’s commit')
     check(Boolean((await get('/robots.txt'))?.ok), 'GET /robots.txt (a public file) answers 200')
     // The binary serves public files from beside itself (AOT builds changed where files are looked for).
     const favicon = await get('/favicon.ico')
