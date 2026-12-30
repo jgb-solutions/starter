@@ -129,7 +129,7 @@ function Users() {
                 <select
                   id={`role-${user.id}`}
                   className="w-full rounded-lg border border-text/20 bg-page px-2 py-1.5 text-sm text-text"
-                  value={isRole(user.role) ? user.role : 'user'}
+                  value={user.role}
                   disabled={user.id === me.id}
                   onChange={(e) => {
                     const role = e.target.value
