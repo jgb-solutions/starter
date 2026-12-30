@@ -64,7 +64,8 @@ function patch(file: string, change: (text: string) => string | null, warnings: 
  */
 export function addAccountsPrivacy(text: string, slug: string): string | null {
   if (text.includes('ACCOUNTS_PRIVACY')) return text
-  const end = text.lastIndexOf('</article>')
+  // After "What we collect, and why"
+  const end = text.indexOf(`        <h2 className="text-xl font-bold pt-4">{t('privacy.deviceHeading')}`)
   const siteImport = "import { SITE } from '@" + slug + "/core/site'\n"
   const importLine = "import { i18nOf, useT } from '@/lib/i18n'\n"
   const hook = '  const t = useT()\n'
@@ -80,7 +81,6 @@ export function addAccountsPrivacy(text: string, slug: string): string | null {
       .replace(hook, '  const { t, locale } = useI18n()\n')
       .replace(/\s*$/, '\n') +
     section +
-    '      ' +
     text.slice(end)
   )
 }

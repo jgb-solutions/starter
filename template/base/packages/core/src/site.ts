@@ -4,6 +4,9 @@ export const SITE = {
   description: '__APP_DESCRIPTION__',
   /** Production URL, without a trailing slash. Canonical URLs, the sitemap and share links use it. */
   url: 'https://example.com',
+  /** Who runs the site, and the address that answers people: the privacy page names both. */
+  owner: 'JGB Solutions',
+  contact: 'services@jgb.solutions',
   /** Language of the content (the `lang` attribute and og:locale). */
   locale: 'en_US',
   /**

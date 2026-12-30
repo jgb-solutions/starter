@@ -142,6 +142,18 @@ describe("the website's forms", async () => {
     expect(await signIn('marie', '203.0.113.77')).toMatchObject({ code: 'INVALID_USERNAME_OR_PASSWORD' })
   })
 
+  test('a session never keeps where or with what someone signed in', async () => {
+    const { getAuth } = await import('./auth')
+    const { internalAdapter } = await (await getAuth()).$context
+    const headers = new Headers({ 'user-agent': 'A browser' })
+    expect(await formAccounts(headers, '203.0.113.90').signUp({ username: 'nadia', password: 'a long enough password' })).toMatchObject({
+      ok: true,
+    })
+    const [person] = await internalAdapter.listUsers()
+    const [session] = person ? await internalAdapter.listSessions(person.id) : []
+    expect(session).toMatchObject({ ipAddress: null, userAgent: null })
+  })
+
   test('no password is checked when the try cannot be counted', async () => {
     const { attempts, getAuth } = await import('./auth')
     const { password } = await (await getAuth()).$context

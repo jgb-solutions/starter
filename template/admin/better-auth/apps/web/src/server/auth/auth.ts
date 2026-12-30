@@ -36,35 +36,41 @@ export const attempts = attemptLimits({
 
 async function createAuth() {
   const db = await getDb()
-  return betterAuth(
-    standardAuthOptions({
-      appName: SITE.name,
-      siteUrl: SITE.url,
-      // Always on: what the E2E server skips is decided by the counter (above).
-      settings: { ...authSettings(process.env), rateLimit: true },
-      rateLimitStorage: attempts.storage,
-      database: drizzleAdapter(db, { provider: '__AUTH_DB_PROVIDER__', schema: authSchema }),
-      admin: { ac, roles, defaultRole: DEFAULT_ROLE, adminRoles: ['admin'] },
-      // One query, for an account made without a username (it gets one from its name).
-      takenUsernames: async (candidates) => {
-        const rows = await db
-          .select({ username: authSchema.user.username })
-          .from(authSchema.user)
-          .where(inArray(authSchema.user.username, candidates))
-        return new Set(rows.map((row) => row.username ?? ''))
-      },
-      usernameFallback: 'member',
-      // Passkeys follow the request's host (one of the preset's trusted hosts): the site, a preview and
-      // each local port work, each with its own passkeys.
-      passkeyOrigin: 'request',
-      // argon2id through Bun.password on TanStack-on-Bun; Better Auth's own scrypt on Workers (./password.ts).
-      ...(passwordHashing ? { password: passwordHashing } : {}),
-      // The visitor's IP, for rate limits and sessions: only the header ./visitor.ts writes, from what the host guarantees.
-      ipAddressHeaders: [ADDRESS_HEADER],
-      // Must stay last: lets server functions that call auth.api set the session cookies.
-      lastPlugin: tanstackStartCookies(),
-    }),
-  )
+  const options = standardAuthOptions({
+    appName: SITE.name,
+    siteUrl: SITE.url,
+    // Always on: what the E2E server skips is decided by the counter (above).
+    settings: { ...authSettings(process.env), rateLimit: true },
+    rateLimitStorage: attempts.storage,
+    database: drizzleAdapter(db, { provider: '__AUTH_DB_PROVIDER__', schema: authSchema }),
+    admin: { ac, roles, defaultRole: DEFAULT_ROLE, adminRoles: ['admin'] },
+    // One query, for an account made without a username (it gets one from its name).
+    takenUsernames: async (candidates) => {
+      const rows = await db
+        .select({ username: authSchema.user.username })
+        .from(authSchema.user)
+        .where(inArray(authSchema.user.username, candidates))
+      return new Set(rows.map((row) => row.username ?? ''))
+    },
+    usernameFallback: 'member',
+    // Passkeys follow the request's host (one of the preset's trusted hosts): the site, a preview and
+    // each local port work, each with its own passkeys.
+    passkeyOrigin: 'request',
+    // argon2id through Bun.password on TanStack-on-Bun; Better Auth's own scrypt on Workers (./password.ts).
+    ...(passwordHashing ? { password: passwordHashing } : {}),
+    // The visitor's IP, for rate limits only: just the header ./visitor.ts writes, from what the host guarantees.
+    ipAddressHeaders: [ADDRESS_HEADER],
+    // Must stay last: lets server functions that call auth.api set the session cookies.
+    lastPlugin: tanstackStartCookies(),
+  })
+  return betterAuth({
+    ...options,
+    databaseHooks: {
+      ...options.databaseHooks,
+      // Where and with what someone signed in is not our business, so it is never saved. The privacy page says so
+      session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
+    },
+  })
 }
 
 let auth: ReturnType<typeof createAuth> | undefined

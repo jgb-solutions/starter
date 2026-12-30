@@ -42,7 +42,7 @@ describe('addAccountsPrivacy', () => {
     expect(next).toContain("import { i18nOf, useI18n } from '@/lib/i18n'")
     expect(next).toContain('const { t, locale } = useI18n()')
     expect(next).toContain('{ACCOUNTS_PRIVACY[locale].heading}')
-    expect(next?.indexOf('ACCOUNTS_PRIVACY[locale].text')).toBeLessThan(next?.indexOf('</article>') ?? 0)
+    expect(next?.indexOf('ACCOUNTS_PRIVACY[locale].text')).toBeLessThan(next?.indexOf('privacy.deviceHeading') ?? 0)
   })
 
   test('is idempotent, and gives up on a page that is not like the template', () => {
