@@ -47,14 +47,15 @@ Every project is a monorepo that may get a mobile app (`apps/mobile`, Expo), so 
 ## Admin pages
 
 - Admin pages run in the browser only: no server rendering.
-- The server checks **both locks on every admin call**: an identity check in front of the site (such as Cloudflare Access) and the account's admin role, read fresh. Either one missing means refused.
+- **An admin has one lock, never two.** An app with its own accounts opens its admin by the admin role alone, read fresh from the database on the server at every admin call (no Cloudflare Access); an app without accounts, or used only by its owner, uses Cloudflare Access alone, checked by the server.
 - Public pages never download admin files; CI checks this by source module.
 - All admin calls live under one address prefix, with a test that says so.
 - In route files, import the API client inside loaders, never at the top.
-- Fetch with `redirect: 'manual'`, so an ended identity session isn't mistaken for no connection.
+- Fetch with `redirect: 'manual'`, so an ended session isn't mistaken for no connection.
 - Decide "is this a test build" at build time, never from a setting.
+- **App without accounts:** put a Cloudflare Access application in front of the admin paths, and check its token on every admin call with `verifyAccess` from `@jgb-solutions/kit/access` (add `jose`; team domain and audience from secrets, refuse when either is missing). Access only gates page loads, not the calls behind them, so the server check is the lock.
 
-The accounts add-on's panel is the example (`docs/ADMIN.md`). Its calls are the framework's server functions, so their address prefix is the framework's own, shared with public calls: the locks are checked in each function, not by address.
+The accounts add-on's panel is the example (`docs/ADMIN.md`). Its calls are the framework's server functions, so their address prefix is the framework's own, shared with public calls: the role is checked in each function, not by address.
 
 ## Languages (every page, every app)
 

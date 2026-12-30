@@ -9,14 +9,14 @@ import { getDb, schema } from '@/db'
 import { ADMIN_REFUSED } from '../lib/admin-refusal'
 import { checkAdmin } from './auth/admin-gate'
 import { getAuth } from './auth/auth'
-import { passesAccess } from './auth/cf-access'
 import { ForbiddenError } from './errors'
 import { validate } from './validate'
 
 /**
  * The admin panel's server functions (website only: the mobile app doesn't get admin screens), called
- * from the browser only. Every one checks both locks: Cloudflare Access's token and the account's role,
- * read fresh (./auth/admin-gate.ts). Better Auth's admin endpoints check their own permissions again.
+ * from the browser only. Every one checks the account's role, read fresh from the database
+ * (./auth/admin-gate.ts). Better Auth checks its own permissions again, and its HTTP admin addresses are
+ * closed (routes/api/auth/$.ts).
  */
 
 const PAGE_SIZE = 25
@@ -24,9 +24,8 @@ const PAGE_SIZE = 25
 const check = createServerOnlyFn(async () => {
   setResponseHeader('cache-control', 'private, no-store')
   const headers = getRequestHeaders()
-  const accessOk = await passesAccess(headers)
-  const session = accessOk ? await (await getAuth()).api.getSession({ headers, query: { disableCookieCache: true } }) : null
-  return { headers, admin: checkAdmin(accessOk, session?.user) }
+  const session = await (await getAuth()).api.getSession({ headers, query: { disableCookieCache: true } })
+  return { headers, admin: checkAdmin(session?.user) }
 })
 
 const requireAdmin = createServerOnlyFn(async () => {
@@ -36,14 +35,14 @@ const requireAdmin = createServerOnlyFn(async () => {
 })
 
 /**
- * In the browser: never follow a redirect. An identity proxy that answers a call with a redirect to its
- * sign-in means the session ended, not that the connection failed.
+ * In the browser: never follow a redirect. A proxy that answers a call with a redirect to its sign-in
+ * means the session ended, not that the connection failed.
  */
 const adminCall = createMiddleware({ type: 'function' }).client(({ next }) =>
   next({
     fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
       const response = await fetch(input, { ...init, redirect: 'manual' })
-      if (response.type === 'opaqueredirect') throw new Error(ADMIN_REFUSED.access)
+      if (response.type === 'opaqueredirect') throw new Error(ADMIN_REFUSED.session)
       return response
     },
   }),
@@ -59,7 +58,7 @@ async function adminAction(action: () => Promise<unknown>): Promise<{ ok: true }
   }
 }
 
-/** For the panel's frame: who is asking, or which lock refused them. */
+/** For the panel's frame: who is asking, or why they're refused. */
 export const enterAdmin = createServerFn({ method: 'GET' })
   .middleware([adminCall])
   .handler(async () => (await check()).admin)

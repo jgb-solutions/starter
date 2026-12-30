@@ -1,92 +1,119 @@
+import type { Page } from '@playwright/test'
 import { expect, open, test } from './fixtures'
-import { ensureAdmin, freshUsername, promoteByScript, signIn, signInAsAdmin, signUpByApi, t } from './auth-helpers'
-import { accessToken, passAccess } from './cf-access'
-import { E2E_ADMIN } from './env'
+import { freshUsername, promoteByScript, signIn, signInAsAdmin, signUpByApi, t } from './auth-helpers'
 
-const PAGES = ['/admin', '/admin/users', '/ADMIN', '/fr/admin', '/Es/Admin/users', '/%61dmin/users']
+// The admin's one lock is the account's role, read fresh at every admin call.
 
-test('without a good Access token, /admin does not exist', async ({ request }) => {
-  const tokens = [undefined, await accessToken({ aud: 'another-application' }), await accessToken({ expiresIn: '-1h' })]
-  for (const token of tokens) {
-    for (const path of PAGES) {
-      const headers = token ? { 'cf-access-jwt-assertion': token } : undefined
-      expect((await request.get(path, { headers, maxRedirects: 0 })).status(), path).toBe(404)
-    }
-  }
+const PASSWORD = 'a-long-enough-password'
+
+/** A new account, made an admin when asked, signed in on this page. */
+async function signInNew(page: Page, name: string, { admin = false } = {}) {
+  const username = freshUsername(name)
+  await signUpByApi({ username, password: PASSWORD })
+  if (admin) promoteByScript(username)
+  await signIn(page, username, PASSWORD)
+  await page.waitForURL(/\/account$/)
+  return username
+}
+
+const userRow = (page: Page, username: string) => page.getByTestId('user-row').filter({ hasText: username })
+const adminNav = (page: Page) => page.getByRole('navigation', { name: t('admin.title') })
+
+test('signed out, /admin leads to sign-in', async ({ page }) => {
+  await open(page, '/admin/users')
+  await expect(page).toHaveURL(/\/sign-in\?/)
+  await expect(page.getByTestId('user-row')).toHaveCount(0)
 })
 
-test('a good token alone is not enough: the account needs the role', async ({ page }) => {
-  const username = freshUsername('no.role')
-  await signUpByApi({ username, password: 'a-long-enough-password' })
-  await signIn(page, username, 'a-long-enough-password')
-  await page.waitForURL(/\/account$/)
-  await passAccess(page.context())
+test('signed in without the role, the panel does not exist', async ({ page }) => {
+  await signInNew(page, 'no.role')
   await open(page, '/admin/users')
   await expect(page.getByTestId('user-row')).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: t('admin.title') })).toHaveCount(0)
+  await expect(adminNav(page)).toHaveCount(0)
 })
 
-test('the role alone is not enough, and both open the panel', async ({ page }) => {
-  await ensureAdmin()
-  await signIn(page, E2E_ADMIN.username, E2E_ADMIN.password)
-  await page.waitForURL(/\/account$/)
-  expect((await page.goto('/admin/users'))?.status()).toBe(404)
-  await passAccess(page.context())
+test('a role taken away during a session refuses the next change and page', async ({ page, browser }) => {
+  const demoted = await signInNew(page, 'demoted', { admin: true })
+  const target = freshUsername('untouched')
+  await signUpByApi({ username: target, password: PASSWORD })
+  await open(page, `/admin/users?q=${encodeURIComponent(target)}`)
+  await expect(userRow(page, target)).toBeVisible()
+
+  const other = await browser.newPage()
+  await signInAsAdmin(other)
+  await open(other, `/admin/users?q=${encodeURIComponent(demoted)}`)
+  await userRow(other, demoted).getByLabel(t('admin.role')).selectOption('user')
+  await expect(userRow(other, demoted).getByLabel(t('admin.role'))).toHaveValue('user')
+
+  await userRow(page, target)
+    .getByRole('button', { name: t('admin.ban') })
+    .click()
+  await expect(page.getByRole('alert')).toContainText(t('admin.changeNotMade'))
+  await open(other, `/admin/users?q=${encodeURIComponent(target)}`)
+  await expect(userRow(other, target)).not.toContainText(t('admin.banned'))
+  await open(page, '/admin')
+  await expect(adminNav(page)).toHaveCount(0)
+  await other.close()
+})
+
+test('a suspended admin is out at once', async ({ page, browser }) => {
+  const suspended = await signInNew(page, 'suspended', { admin: true })
+  await open(page, '/admin')
+  await expect(page.getByTestId('stat-users')).toBeVisible()
+
+  const other = await browser.newPage()
+  await signInAsAdmin(other)
+  await open(other, `/admin/users?q=${encodeURIComponent(suspended)}`)
+  await userRow(other, suspended)
+    .getByRole('button', { name: t('admin.ban') })
+    .click()
+  await expect(userRow(other, suspended)).toContainText(t('admin.banned'))
+  await other.close()
+
   await open(page, '/admin/users')
-  await expect(page.getByTestId('user-row').first()).toBeVisible()
+  await expect(page.getByTestId('user-row')).toHaveCount(0)
 })
 
-test('when Access ends on an open page, a refused change keeps the page and what was typed', async ({ page }) => {
+test("Better Auth's own admin addresses are closed, even to an admin", async ({ page }) => {
+  await signInAsAdmin(page)
+  for (const path of ['/api/auth/admin/list-users', '/api/auth/%61dmin/list-users', '/api/auth/Admin/list-users'])
+    expect((await page.request.get(path)).status(), path).toBe(404)
+  expect((await page.request.post('/api/auth/admin/set-role', { data: {} })).status()).toBe(404)
+})
+
+test('when the session ends on an open page, a refused change keeps the page and what was typed', async ({ page }) => {
   const username = freshUsername('kept')
-  await signUpByApi({ username, password: 'a-long-enough-password' })
+  await signUpByApi({ username, password: PASSWORD })
   await signInAsAdmin(page)
   await open(page, `/admin/users?q=${encodeURIComponent(username)}`)
-  const row = page.getByTestId('user-row').filter({ hasText: username })
+  const row = userRow(page, username)
   await expect(row).toBeVisible()
   await page.getByRole('searchbox').fill('half typed')
-  await page.context().clearCookies({ name: 'CF_Authorization' })
+  await page.context().clearCookies()
   await row.getByRole('button', { name: t('admin.ban') }).click()
-  await expect(page.getByRole('alert')).toContainText(t('admin.accessEnded'))
+  await expect(page.getByRole('alert')).toContainText(t('admin.sessionEnded'))
   await expect(page.getByRole('searchbox')).toHaveValue('half typed')
 })
 
-test('when Access ends, a page load reloads once by itself', async ({ page }) => {
+test('when the session ends, a move inside the panel leads to sign-in', async ({ page }) => {
   await signInAsAdmin(page)
   await open(page, '/admin')
   await expect(page.getByTestId('stat-users')).toBeVisible()
-  await page.context().clearCookies({ name: 'CF_Authorization' })
-  // Nothing stands in front of the test server, so the reload is the 404.
-  const reload = page.waitForResponse((response) => response.request().isNavigationRequest())
-  await page
-    .getByRole('navigation', { name: t('admin.title') })
+  await page.context().clearCookies()
+  await adminNav(page)
     .getByRole('link', { name: t('admin.users') })
     .click()
-  expect((await reload).status()).toBe(404)
-})
-
-test('and if a reload was just tried, it says so instead, with a way back', async ({ page }) => {
-  await signInAsAdmin(page)
-  await open(page, '/admin')
-  await expect(page.getByTestId('stat-users')).toBeVisible()
-  // As if this tab had just reloaded by itself: it must not do it again.
-  await page.evaluate(() => sessionStorage.setItem('admin-refused-reload', String(Date.now())))
-  await page.context().clearCookies({ name: 'CF_Authorization' })
-  await page
-    .getByRole('navigation', { name: t('admin.title') })
-    .getByRole('link', { name: t('admin.users') })
-    .click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('admin.accessEnded'))
-  await expect(page.getByRole('link', { name: t('admin.signInAgain') })).toBeVisible()
+  await expect(page).toHaveURL(/\/sign-in\?/)
 })
 
 // admin:promote writes the role as a list ("user,admin"): the select must still say Admin.
 test('a promoted account shows as Admin, and suspending it leaves the role', async ({ page }) => {
   const username = freshUsername('promoted')
-  await signUpByApi({ username, password: 'a-long-enough-password' })
+  await signUpByApi({ username, password: PASSWORD })
   promoteByScript(username)
   await signInAsAdmin(page)
   await open(page, `/admin/users?q=${encodeURIComponent(username)}`)
-  const row = page.getByTestId('user-row').filter({ hasText: username })
+  const row = userRow(page, username)
   await expect(row.getByLabel(t('admin.role'))).toHaveValue('admin')
   await row.getByRole('button', { name: t('admin.ban') }).click()
   await expect(row).toContainText(t('admin.banned'))

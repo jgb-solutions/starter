@@ -10,7 +10,7 @@ compiling its JavaScript, it uses less memory, and the image is smaller and has 
 Measured on the starter: see the table in the pull request that brought it (starter, "Compile the Bun
 server into one binary"), and record each app's own before and after when it adopts this.
 
-**Why AOT, not bytecode** (Control Center's benchmark on Cinetta, 2026-12-18, 3 CPU container): Bun 1.4.5 bytecode: 150 MB
+**Why AOT, not bytecode** (measured on a production app, 2026-12-18, 3 CPU container): Bun 1.4.5 bytecode: 150 MB
 binary, idle 103 MB, peak 294 MB, JSON route 2,823 req/s. Bun 1.5.0 bytecode: 201 MB, 1,733 req/s. Bun 1.5.0 AOT: 139 MB, idle
 73 MB, peak 117 MB, 2,718 req/s, static files served correctly; the cost is build time (about 17 s against 4 s). AOT can't
 cross-compile, so the image compiles on its own architecture (linux x64). With AOT, modules and `--asset` files keep their
@@ -51,20 +51,20 @@ flag from the docs: they can run ahead of the release.
    (sharp, argon2, canvas…) must be required by a static path so `--compile` embeds it, and its shared
    libraries must exist in the distroless image; prefer Bun's own APIs (`Bun.password`, `Bun.CryptoHasher`).
    A package that picks its `.node` file by a computed name at run time (`@resvg/resvg-js` loads
-   `resvg.<platform>.node`) can't be embedded: switch to its WebAssembly build. Musivo's share cards moved to
+   `resvg.<platform>.node`) can't be embedded: switch to its WebAssembly build. One app's share cards moved to
    `@resvg/resvg-wasm`, with the `.wasm` inlined as base64 by a small Vite plugin (Vite 8 refuses `?inline` on
-   `.wasm`; musivo#345, `apps/web/plugins/resvg-wasm.ts`) and `initWasm()` called once. The cards came out
+   `.wasm`) and `initWasm()` called once. The cards came out
    pixel-identical and the same byte size. The memory is freed after each render (`.free()` on the image and
    the renderer).
 6. **One-off commands become subcommands of the binary.** The image has no `bun` and no shell, so a script
    run in the container (`bun scripts/create-admin.ts …`) can't run there any more. Give it an exported
    function that returns an exit code instead of calling `process.exit`, and dispatch it from
    `compile.ts`'s entry before the server loads, as `--healthcheck` is:
-   `/app/server --create-admin --username you --sqlite /data/<app>.sqlite` (musivo#345). Parse the
+   `/app/server --create-admin --username you --sqlite /data/<app>.sqlite`. Parse the
    arguments with `parseArgs({ strict: true })` in a function of their own, and test it. Read a password
    only from stdin (`--password-stdin`), never from an argument.
    **Secrets sourced by a shell** (`entrypoint: sh -c '. /run/secret.env && exec bun …'`) need the same
-   care: the binary reads the file itself before the server loads (Musivo's `SECRETS_ENV_FILE`,
+   care: the binary reads the file itself before the server loads (a small module of its own, such as
    `src/server/env-file.ts`), and the custom command is removed in Dokploy **in the same step as the
    merge**, since the old image needs it and the new one can't run it.
 7. Build the image, run it with the app's real environment (minus secrets), and check the pages, a static
@@ -92,10 +92,10 @@ flag from the docs: they can run ahead of the release.
 - **CI without a Docker daemon.** A runner with only BuildKit (a remote builder) can't `docker run` the
   image. Export its files instead (`outputs: type=local,dest=image-files`), run `image-files/app/server`
   from them with the Dockerfile's ENV, and check USER, HEALTHCHECK and ENTRYPOINT in the Dockerfile's text;
-  then push the same build (all cached) only after that passes (musivo#345, `scripts/image-smoke.ts`).
+  then push the same build (all cached) only after that passes (as the starter's `scripts/lib/image-smoke.ts` does).
 - **`NODE_ENV` stays a run-time read** (`define` in `apps/web/scripts/compile-options.ts`). Without it, Bun's
   bundler writes in the value it sees at build time, `"development"`, so every `NODE_ENV === 'production'`
-  check in what it bundles is false in production (Bun 1.4.5; Cinetta lost metrics and error reports to it).
+  check in what it bundles is false in production (Bun 1.4.5; one app lost metrics and error reports to it).
   `compile-options.test.ts` builds a tiny binary with the same options and fails if the value is baked in.
   An app adopting the compiled server copies both files with `compile.ts`.
 - **Stack traces** point at the built server's code (the source map is embedded), as before.

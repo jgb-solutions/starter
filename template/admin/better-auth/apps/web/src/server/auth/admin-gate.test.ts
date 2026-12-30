@@ -6,18 +6,16 @@ const base = { id: 'u1', name: 'Ana', username: 'ana', email: 'ana@example.com',
 const admin = { ...base, role: 'admin' }
 const refusal = (result: ReturnType<typeof checkAdmin>) => (result.ok ? null : result.refusal)
 
-test('both locks: an Access token and the role', () => {
-  expect(checkAdmin(true, admin)).toMatchObject({ ok: true, user: { id: 'u1' } })
-  expect(checkAdmin(true, { ...base, role: 'user,admin' }).ok).toBe(true)
+test('the admin role opens it, also in a list of roles', () => {
+  expect(checkAdmin(admin)).toMatchObject({ ok: true, user: { id: 'u1' } })
+  expect(checkAdmin({ ...base, role: 'user,admin' }).ok).toBe(true)
 })
 
-test('either one missing refuses', () => {
-  expect(refusal(checkAdmin(false, admin))).toBe(ADMIN_REFUSED.access)
-  expect(refusal(checkAdmin(true, { ...base, role: 'user' }))).toBe(ADMIN_REFUSED.role)
-  expect(refusal(checkAdmin(false, null))).toBe(ADMIN_REFUSED.access)
+test('signed in without the role is refused', () => {
+  expect(refusal(checkAdmin({ ...base, role: 'user' }))).toBe(ADMIN_REFUSED.role)
 })
 
 test('signed out, or suspended whatever the session says', () => {
-  expect(refusal(checkAdmin(true, null))).toBe(ADMIN_REFUSED.session)
-  expect(refusal(checkAdmin(true, { ...admin, banned: true }))).toBe(ADMIN_REFUSED.session)
+  expect(refusal(checkAdmin(null))).toBe(ADMIN_REFUSED.session)
+  expect(refusal(checkAdmin({ ...admin, banned: true }))).toBe(ADMIN_REFUSED.session)
 })

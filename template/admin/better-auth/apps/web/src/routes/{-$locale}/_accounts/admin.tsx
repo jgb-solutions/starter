@@ -8,7 +8,7 @@ import { localeParams, useI18n } from '@/lib/i18n'
  * The admin panel's frame, in the browser only (`ssr: false`, which its pages inherit): the server
  * renders only the spinner. `beforeLoad` chooses what to show (sign-in, a 404 so the panel doesn't
  * advertise itself, or the panel); who may see or change anything is decided by the server, at every
- * call (server/admin.ts: Cloudflare Access's token and the account's role). Server functions are
+ * call (server/admin.ts: the account's role, read fresh). Server functions are
  * imported as loaders run, never at the top of a route file: that would be part of every visitor's
  * first download (check:bundle). Add the project's own sections to ADMIN_NAV (a key of the accounts
  * catalog) and as files under routes/{-$locale}/_accounts/admin/.

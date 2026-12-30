@@ -4,7 +4,7 @@ import { isRole, ROLES } from '@__APP_SLUG__/core/roles'
 import { AdminError } from '@/components/admin/AdminError'
 import { EndedNotice } from '@/components/admin/EndedNotice'
 import { accountsOf, useAccountsT } from '@/lib/accounts-i18n'
-import { type AdminRefusal, refusalOf } from '@/lib/admin-refusal'
+import { refusalOf } from '@/lib/admin-refusal'
 import { seo } from '@/lib/seo'
 import { banUser, setUserPassword, setUserRole, unbanUser } from '@/server/admin'
 
@@ -43,21 +43,20 @@ function Users() {
   const navigate = Route.useNavigate()
   const [message, setMessage] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [ended, setEnded] = useState<AdminRefusal | null>(null)
+  const [ended, setEnded] = useState(false)
   const pages = Math.max(1, Math.ceil(total / pageSize))
 
   async function act(action: () => Promise<{ ok: true } | { ok: false; message: string }>) {
     setMessage(null)
     setNotice(null)
-    setEnded(null)
+    setEnded(false)
     try {
       const result = await action()
       if (!result.ok) setMessage(result.message)
     } catch (error) {
-      // A session ended: say so and leave the page as it is (nothing typed is lost, nothing reloads).
-      const refusal = refusalOf(error)
-      if (!refusal) throw error
-      setEnded(refusal)
+      // The session ended: say so and leave the page as it is (nothing typed is lost, nothing reloads).
+      if (!refusalOf(error)) throw error
+      setEnded(true)
       return
     }
     await router.invalidate()
@@ -84,7 +83,7 @@ function Users() {
         </button>
       </form>
 
-      {ended && <EndedNotice refusal={ended} />}
+      {ended && <EndedNotice />}
 
       {message && (
         <p role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm">

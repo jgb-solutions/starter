@@ -100,7 +100,6 @@ export const accountsFr = defineCatalog<typeof accountsEn>()({
     unreachable: 'Impossible de joindre {origin}. Vérifiez votre connexion et réessayez.',
   },
   admin: {
-    accessEnded: 'Votre session d’accès a expiré',
     sessionEnded: 'Votre session a expiré',
     endedBody: 'Reconnectez-vous pour continuer.',
     changeNotMade:
