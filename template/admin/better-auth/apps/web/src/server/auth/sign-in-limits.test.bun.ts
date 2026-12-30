@@ -145,7 +145,7 @@ describe("the website's forms", async () => {
   test('a session never keeps where or with what someone signed in', async () => {
     const { getAuth } = await import('./auth')
     const { internalAdapter } = await (await getAuth()).$context
-    const headers = new Headers({ 'user-agent': 'Someone’s browser' })
+    const headers = new Headers({ 'user-agent': 'A browser' })
     expect(await formAccounts(headers, '203.0.113.90').signUp({ username: 'nadia', password: 'a long enough password' })).toMatchObject({
       ok: true,
     })
