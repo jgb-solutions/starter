@@ -104,7 +104,6 @@ export const accountsEn = {
     unreachable: "Couldn't reach {origin}. Check your connection and try again.",
   },
   admin: {
-    accessEnded: 'Your access session ended',
     sessionEnded: 'Your session ended',
     endedBody: 'Sign in again to go on.',
     changeNotMade: 'The change wasn’t made. Sign in again in the new tab, then try again here: nothing on this page is lost.',

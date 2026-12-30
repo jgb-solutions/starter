@@ -2,7 +2,6 @@ import { spawnSync } from 'node:child_process'
 import type { Page } from '@playwright/test'
 import { createTranslator } from '@jgb-solutions/kit/i18n'
 import { accountsEn } from '@__APP_SLUG__/core/messages/accounts/en'
-import { passAccess } from './cf-access'
 import { open } from './fixtures'
 import { BASE_URL, E2E_ADMIN } from './env'
 
@@ -56,10 +55,9 @@ export async function signIn(page: Page, login: string, password: string) {
   await page.getByRole('button', { name: t('signIn.submit'), exact: true }).click()
 }
 
-/** Signed in as the E2E admin, through both locks. */
+/** Signed in as the E2E admin. */
 export async function signInAsAdmin(page: Page) {
   await ensureAdmin()
-  await passAccess(page.context())
   await signIn(page, E2E_ADMIN.username, E2E_ADMIN.password)
   await page.waitForURL(/\/account$/)
 }

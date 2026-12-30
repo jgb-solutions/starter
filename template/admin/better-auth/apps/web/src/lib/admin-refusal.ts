@@ -3,9 +3,7 @@
  * these are the messages: the server throws one, the panel reads it.
  */
 export const ADMIN_REFUSED = {
-  /** Access's token is missing or has ended. */
-  access: 'admin-refused:access',
-  /** The app's own session has ended. */
+  /** Signed out: the session has ended. */
   session: 'admin-refused:session',
   /** Signed in, without an admin-panel role. */
   role: 'admin-refused:role',
@@ -21,7 +19,7 @@ const RELOADED_AT = 'admin-refused-reload'
 const AGAIN_AFTER_MS = 30_000
 
 /**
- * Loads the page again: a full load goes back through Access, or on to sign-in. False when that was
+ * Loads the page again: a full load goes on to sign-in. False when that was
  * just tried, or can't be remembered.
  */
 export function reloadOnce(): boolean {

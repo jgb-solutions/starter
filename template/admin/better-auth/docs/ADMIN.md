@@ -31,11 +31,20 @@ Set them where the stack keeps settings: a Worker's Variables and Secrets (Cloud
 
 1. Generate and apply the migration: `bun run db:generate` already ran when the add-on was added; it deploys with the next release like any migration (D1: `db:migrate`; bun:sqlite: at start).
 2. Set `BETTER_AUTH_SECRET` in production (and Google's keys, if you want Google).
-3. Sign up on the site, then make your account the first admin from your own terminal (never paste a password anywhere):
-   - TanStack-on-Bun, inside the container: `bun scripts/admin-promote.ts <your username> --sqlite /data/app.sqlite` (in `apps/web`).
-   - TanStack-on-Cloudflare, with cf signed in (`bunx cf auth login`): `bun run admin:promote <your username> --remote` (in `apps/web`).
+3. Give the first admins the role (below).
 
-   Sign in again (or wait 5 minutes) and `/admin` opens. Later admins: the same command, or "Role" on `/admin/users`.
+## Admins
+
+An admin is an account with the `admin` role. Signing up doesn't give it (the one exception: a Google sign-up whose confirmed address is in `ADMIN_EMAILS`).
+
+**The first admins:** each signs up on the site, then you run this once per account from your own terminal (never paste a password anywhere), in `apps/web`:
+
+- TanStack-on-Bun, inside the container: `bun scripts/admin-promote.ts <username> --sqlite /data/app.sqlite`.
+- TanStack-on-Cloudflare, with cf signed in (`bunx cf auth login`): `bun run admin:promote <username> --remote`.
+
+They sign in again (or wait 5 minutes) and `/admin` opens.
+
+**Promoting others:** an admin opens `/admin/users`, finds the account and picks **Admin** under "Role". Picking another role takes it away, and that counts at the very next admin call. Nobody can change their own role.
 
 ## Security choices
 
@@ -44,43 +53,21 @@ Before changing sign-in, add Better Auth's official skills: `bunx skills add bet
 - No emails: addresses aren't confirmed, and there's no reset link. A forgotten password is replaced by a passkey, or by an admin ("Set a new password" on `/admin/users`). An address is optional at sign-up; without one the account gets a placeholder that is never shown or mailed.
 - Nobody becomes admin by signing up: the first admin is promoted from the server (`admin:promote`), and `ADMIN_EMAILS` only counts for addresses Google confirmed.
 - Google joins an existing account only when that account's address is confirmed (made with Google): "merge only confirmed". Otherwise someone could sign up first with another person's address and a password they know.
-- Sign-in, sign-up, passkey and password-change requests are rate-limited per IP, counted in the database (serverless hosts keep no memory).
+- Requests to `/api/auth` (passkeys, the phone app's sign-in and sign-up) are rate-limited per IP, counted in the database. The website's own forms call Better Auth on the server, where that limit doesn't run: only the kit's per-account limit on password attempts applies there, kept in memory. Count the forms' attempts by address in the database before an admin relies on a password.
 - Better Auth only answers for the site's own hosts, whatever Host header a request sends.
 - Only the addresses that the pages and the phone app call are answered under `/api/auth`; the rest of the library is a 404 there (`/api/auth/get-session` too: a health check asks for `/api/health`). `openPaths` in `standardAuthOptions` opens another one.
-- The admin panel needs both locks (below), and every admin call checks both on the server. Banned accounts are signed out and treated as signed out.
+- Every admin call checks the role on the server (below). Banned accounts are signed out and treated as signed out.
 - Pages for one person (`/admin`, `/account`, `/sign-in`, `/sign-up`) and every page served to a signed-in visitor answer `private, no-store` (`src/server/private-pages.ts`), and so do per-person RPC answers.
 
-## The admin panel's two locks: Cloudflare Access and the role
+## The admin panel's lock: the role
 
-`/admin` opens only when **both** say yes:
+`/admin` and every admin call open on the account's **admin role** alone, read fresh from the database on the server at each call: a role taken away or a ban counts at once. The pages are a shell anyone could load; they show nothing without the server's answer. Better Auth's own `/api/auth/admin/*` addresses answer 404 (never open one with `openPaths`: they read the role from the session cookie's cache). The panel needs no Cloudflare Access.
 
-1. **Cloudflare Access**, in front of the site: it asks who you are before a request reaches the app, so a stolen or guessed app password alone opens nothing.
-2. **The account's admin role**, read fresh from the database: someone Access lets through still needs a role here, and a role taken away counts at once.
-
-Every admin call checks both on the server: Access only gates page loads of `/admin`, not the server functions the panel calls. Never open one of Better Auth's `/api/auth/admin/*` addresses (`openPaths`): it would skip the Access lock. Without the settings below, `/admin` answers 404 to everyone.
-
-### Create the Access application
-
-The site's domain must be on Cloudflare, proxied.
-
-1. Cloudflare dashboard → Zero Trust → Access controls → Applications → Add an application → Self-hosted.
-2. Name it, and add the panel's paths on your domain: `admin`, `fr/admin` and `es/admin` (one of each per language; what is under a path is included). Not the whole site.
-3. Add a policy, action **Allow**, naming exactly the people who run the site (their email addresses). No "everyone" rule.
-4. Pick the sign-in method and a session length. Keep "Cookie path attribute" **off**: the panel's calls go to other addresses on the same host and must carry the cookie.
-5. Save, then copy the application's **Audience (AUD) tag**, and your team domain (`<team>.cloudflareaccess.com`).
-6. Set both as **secrets**, so a deploy keeps them: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. On Cloudflare, `bunx cf workers secrets update ACCESS_AUD --worker <name>` (or the dashboard); elsewhere, your deploy platform's secret settings.
-
-Then open `/admin`: Access signs you in, and the app checks your role. `/admin` must be reachable only through Cloudflare for Access to stand in front of it; the app checks the token's signature either way.
-
-The mobile app has no Access token, so admin procedures over RPC (`requireAdmin`) refuse it.
-
-### On your own machine
-
-`bun scripts/access-dev.ts` (in `apps/web`) makes a throwaway key pair, writes its public half to your local env file and prints the cookie to set in the browser console. Restart `bun run dev`. Only the dev server and the E2E build trust these keys; which builds do is decided when the code is built, and a production build with any `ACCESS_TEST_*` setting lets nobody in.
+Admin passwords are the only thing between a stranger and the panel: use a passkey or Google for admin accounts.
 
 ### When a session ends on an open page
 
-A page that can't load reloads once by itself (back through Access, or to sign-in), then says so with a button. A refused change reloads nothing: the page keeps what was typed, and the button signs in again in a new tab.
+A page that can't load goes to sign-in (or reloads once by itself, then says so with a button). A refused change reloads nothing: the page keeps what was typed, and the button signs in again in a new tab.
 
 ## A button that needs an account
 

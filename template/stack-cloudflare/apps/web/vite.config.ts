@@ -17,14 +17,6 @@ export default defineConfig({
     }),
     tailwindcss(),
     tanstackStart(),
-    // Whether this is a build made for tests (the dev server and the E2E build), written into the code, so
-    // no setting of a deployed app can say so. Only such a build may trust test keys.
-    {
-      name: 'test-build',
-      config: (_, { command }) => ({
-        define: { 'import.meta.env.TEST_BUILD': JSON.stringify(command === 'serve' || process.env.E2E === '1') },
-      }),
-    },
     // The commit this build was made from, for /api/health: Workers Builds sets WORKERS_CI_COMMIT_SHA.
     // Empty on a machine (`bun run deploy` by hand), where the deploy check can't match.
     {

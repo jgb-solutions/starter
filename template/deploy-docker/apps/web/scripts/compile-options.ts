@@ -4,7 +4,7 @@
  *
  * `process.env.NODE_ENV` stays a run-time read. Left to itself, Bun's bundler writes in the value it sees
  * at build time ("development" unless told otherwise), so every `NODE_ENV === 'production'` check in the
- * code it bundles would be false in production (Bun 1.4.5; Cinetta lost its metrics and error reports to
+ * code it bundles would be false in production (Bun 1.4.5; one app lost its metrics and error reports to
  * it, 2026-12-13). Nitro's production build folds most of the app's own checks before compile.ts runs; this
  * keeps the files compile.ts bundles itself, and any package read, honest.
  * bun.com/docs/bundler: `define`.
