@@ -1,6 +1,6 @@
 /**
- * Better Auth's tables (users, sessions, linked accounts, verification tokens, rate limits,
- * passkeys), with the username plugin's fields (username, display_username) and the admin plugin's
+ * Better Auth's tables (users, sessions, linked accounts, verification tokens, passkeys;
+ * plus `attempt`, the app's own try counter), with the username plugin's fields (username, display_username) and the admin plugin's
  * (role, ban), for @jgb-solutions/kit's standard preset (src/server/auth/auth.ts). Keep it in step
  * with the Better Auth version and the preset's plugins (`bunx auth@<version> generate` shows them).
  */
@@ -98,12 +98,19 @@ export const verification = sqliteTable(
   (table) => [index('verification_identifier_idx').on(table.identifier)],
 )
 
-export const rateLimit = sqliteTable('rate_limit', {
-  id: text('id').primaryKey(),
-  key: text('key').notNull().unique(),
-  count: integer('count').notNull(),
-  lastRequest: integer('last_request').notNull(),
-})
+/**
+ * Sign-in and sign-up tries counted in a window (src/server/auth/limits.ts), shared by every instance.
+ * `key` is a keyed hash: no address or username is stored. Better Auth's own requests count here too.
+ */
+export const attempt = sqliteTable(
+  'attempt',
+  {
+    key: text('key').primaryKey(),
+    count: integer('count').notNull(),
+    endsAt: integer('ends_at').notNull(),
+  },
+  (table) => [index('attempt_ends_at_idx').on(table.endsAt)],
+)
 
 export const passkey = sqliteTable(
   'passkey',

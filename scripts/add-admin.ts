@@ -31,7 +31,7 @@ const SIMPLEWEBAUTHN_BROWSER_VERSION = '13.3.0'
  * @jgb-solutions/kit: Better Auth's standard setup (kit/auth), the same in every app. Workspaces take
  * it from the root catalog; this is the version added there when a project's catalog lacks it.
  */
-export const KIT_VERSION = '0.9.0-beta.36'
+export const KIT_VERSION = '0.9.0-beta.38'
 /** kit/auth runs on it, and asks for this exact version (an optional peer dependency of the kit). Server only. */
 const EFFECT_VERSION = '4.2.2'
 
@@ -93,6 +93,7 @@ Added with the starter's \`add-admin.ts\`: Better Auth through \`@jgb-solutions/
 - Every admin call checks the role on the server, read fresh, never only in the page (server functions in \`src/server/admin.ts\`, \`requireAdmin\` for RPC). A new admin server function takes \`.middleware([adminCall])\` and starts with \`requireAdmin()\`.
 - Admin pages are browser-only (\`ssr: false\`): load server functions inside \`loader\`, put admin-only components in \`src/components/admin/\` (check:bundle keeps them out of visitors' files), and give each page \`errorComponent: AdminError\`.
 - Pages call the account server functions (\`src/server/account.ts\`); don't add Better Auth's browser client.
+- A form that tests a password or makes an account goes through \`src/server/auth/forms.ts\`, never straight to \`auth.api\`: Better Auth doesn't limit calls made on the server. The visitor's address comes only from \`src/server/auth/visitor.ts\`.
 - RPC procedures for a signed-in person use \`requireUser\` or \`requireAdmin\` (\`src/server/rpc/auth.ts\`): \`context.user\` is the caller, from the site's cookie or the app's Bearer token. Their answers are per person: POST only (\`POST_ONLY\`), never cached.
 - Sign-in is @jgb-solutions/kit's standard Better Auth setup (\`standardAuthOptions\` in \`src/server/auth/auth.ts\`). Settings live in the environment: \`BETTER_AUTH_SECRET\`, and \`SIGN_UP=off\` to close sign-up. No emails are sent (no confirmation, no reset link): a forgotten password is replaced by a passkey, or by an admin on \`/admin/users\`. The first admin signs up, then runs \`bun run admin:promote <username>\` (\`docs/ADMIN.md\`).
 - Account and admin wording lives in the accounts catalogs (\`packages/core/src/messages/accounts/<language>.ts\`, English first, \`docs/I18N.md\`); error codes in \`packages/core/src/auth-text.ts\`. The pages are in every language (\`src/routes/{-$locale}/_accounts/\`).
@@ -206,8 +207,9 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
       let rel = relative(dir, file)
       rel = rel.replace(/auth-schema\.sqlite\.ts$/, 'auth-schema.ts')
       // One file per stack: password hashing (argon2id with Bun.password on Bun, Better Auth's scrypt
-      // on Workers) and admin:promote (the app's SQLite file on Bun, cf d1 raw on Workers).
-      const perStack = /(password|admin-promote)\.(bun|cloudflare)\.ts$/.exec(rel)
+      // on Workers), admin:promote (the app's SQLite file on Bun, cf d1 raw on Workers), the visitor's
+      // address, and the tests that need Bun's SQLite (TanStack-on-Bun only; the SQL is the same on D1).
+      const perStack = /(password|admin-promote|client-address|client-address\.test|sign-in-limits\.test)\.(bun|cloudflare)\.ts$/.exec(rel)
       if (perStack) {
         if (perStack[2] !== (cloudflare ? 'cloudflare' : 'bun')) continue
         rel = rel.replace(perStack[0], `${perStack[1]}.ts`)
