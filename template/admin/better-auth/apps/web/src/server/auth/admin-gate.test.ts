@@ -1,19 +1,23 @@
 import { expect, test } from 'bun:test'
-import { adminFromSession } from './admin-gate'
+import { ADMIN_REFUSED } from '../../lib/admin-refusal'
+import { checkAdmin } from './admin-gate'
 
 const base = { id: 'u1', name: 'Ana', username: 'ana', email: 'ana@example.com', image: null }
+const admin = { ...base, role: 'admin' }
+const refusal = (result: ReturnType<typeof checkAdmin>) => (result.ok ? null : result.refusal)
 
-test('an admin gets in', () => {
-  expect(adminFromSession({ ...base, role: 'admin' })?.id).toBe('u1')
-  expect(adminFromSession({ ...base, role: 'user,admin' })?.role).toBe('admin')
+test('both locks: an Access token and the role', () => {
+  expect(checkAdmin(true, admin)).toMatchObject({ ok: true, user: { id: 'u1' } })
+  expect(checkAdmin(true, { ...base, role: 'user,admin' }).ok).toBe(true)
 })
 
-test('a suspended admin is signed out, whatever the session says', () => {
-  expect(adminFromSession({ ...base, role: 'admin', banned: true })).toBeNull()
+test('either one missing refuses', () => {
+  expect(refusal(checkAdmin(false, admin))).toBe(ADMIN_REFUSED.access)
+  expect(refusal(checkAdmin(true, { ...base, role: 'user' }))).toBe(ADMIN_REFUSED.role)
+  expect(refusal(checkAdmin(false, null))).toBe(ADMIN_REFUSED.access)
 })
 
-test('everyone else stays out', () => {
-  expect(adminFromSession({ ...base, role: 'user' })).toBeNull()
-  expect(adminFromSession(null)).toBeNull()
-  expect(adminFromSession(undefined)).toBeNull()
+test('signed out, or suspended whatever the session says', () => {
+  expect(refusal(checkAdmin(true, null))).toBe(ADMIN_REFUSED.session)
+  expect(refusal(checkAdmin(true, { ...admin, banned: true }))).toBe(ADMIN_REFUSED.session)
 })

@@ -1,6 +1,7 @@
 import { accountsFr } from '@__APP_SLUG__/core/messages/accounts/fr'
 import { expect, open, test } from './fixtures'
 import { ensureAdmin, freshUsername, signIn, signInAsAdmin, signUpByApi, t } from './auth-helpers'
+import { passAccess } from './cf-access'
 import { BASE_URL, E2E_ADMIN, E2E_PORT } from './env'
 
 test('the admin signs in, sees the panel and the users list', async ({ page }) => {
@@ -70,6 +71,7 @@ test('the admin can change a role and suspend an account', async ({ page }) => {
 })
 
 test('signed-out visitors are sent to sign in, and the panel stays hidden from others', async ({ page, request }) => {
+  await passAccess(page.context())
   await open(page, '/admin/users')
   await expect(page).toHaveURL(/\/sign-in\?redirect=%2Fadmin%2Fusers&reason=admin/)
   // Admin server functions refuse callers without the role.
@@ -79,6 +81,7 @@ test('signed-out visitors are sent to sign in, and the panel stays hidden from o
 
 test('a visitor sent to sign in is told why, and is told when it worked', async ({ page }) => {
   await ensureAdmin()
+  await passAccess(page.context())
   await open(page, '/admin/users')
   await expect(page.getByTestId('sign-in-notice')).toHaveText(t('reasons.admin'))
   // The reason and the way back carry over to sign-up and back.

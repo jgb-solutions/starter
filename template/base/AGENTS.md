@@ -54,7 +54,7 @@ Every project is a monorepo that may get a mobile app (`apps/mobile`, Expo), so 
 - Fetch with `redirect: 'manual'`, so an ended identity session isn't mistaken for no connection.
 - Decide "is this a test build" at build time, never from a setting.
 
-The admin panel the accounts add-on ships today doesn't do all of this yet (its pages are server-rendered and it checks the role only): new admin work follows these rules.
+The accounts add-on's panel is the example (`docs/ADMIN.md`). Its calls are the framework's server functions, so their address prefix is the framework's own, shared with public calls: the locks are checked in each function, not by address.
 
 ## Languages (every page, every app)
 

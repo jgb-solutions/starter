@@ -82,6 +82,27 @@ export default defineConfig({
       // (ETag), the edge keeps them long, and a deploy purges the ones that changed by URL.
       routeRules: Object.fromEntries(publicPaths().map((path) => [path, { headers: { ...PUBLIC_FILE_HEADERS } }])),
     }),
+    // Whether this is a build made for tests (the dev server and the E2E build), written into the code, so
+    // no setting of a deployed app can say so. Only such a build may trust test keys.
+    {
+      name: 'test-build',
+      config: (_, { command }) => ({
+        define: { 'import.meta.env.TEST_BUILD': JSON.stringify(command === 'serve' || process.env.E2E === '1') },
+      }),
+    },
+    // For scripts/check-bundle-size.ts: which of our modules went into each of the browser's files.
+    {
+      name: 'browser-files',
+      applyToEnvironment: ({ name }) => name === 'client' && Boolean(process.env.BROWSER_FILES),
+      writeBundle(_, bundle) {
+        const files = Object.values(bundle).flatMap((file) =>
+          file.type === 'chunk'
+            ? [[file.fileName, Object.fromEntries(file.moduleIds.map((id) => [id, this.getModuleInfo(id)?.dynamicallyImportedIds ?? []]))]]
+            : [],
+        )
+        writeFileSync(process.env.BROWSER_FILES ?? '', JSON.stringify(Object.fromEntries(files)))
+      },
+    },
     viteReact(),
     routeChunks(),
   ],

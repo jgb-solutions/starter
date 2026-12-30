@@ -31,6 +31,7 @@ const SIMPLEWEBAUTHN_BROWSER_VERSION = '13.3.0'
  * @jgb-solutions/kit: Better Auth's standard setup (kit/auth), the same in every app. Workspaces take
  * it from the root catalog; this is the version added there when a project's catalog lacks it.
  */
+const JOSE_VERSION = '6.2.19'
 export const KIT_VERSION = '0.9.0-beta.36'
 /** kit/auth runs on it, and asks for this exact version (an optional peer dependency of the kit). Server only. */
 const EFFECT_VERSION = '4.2.2'
@@ -90,7 +91,8 @@ const RULES_SECTION = `
 
 Added with the starter's \`add-admin.ts\`: Better Auth through \`@jgb-solutions/kit\`'s standard preset (username or email with a password, passkeys, and Google when its keys are set), users in this app's database, roles, and \`/admin\`. How it works, settings before deploying, adding roles and admin pages: \`docs/ADMIN.md\`.
 
-- Check roles on the server (server functions, \`requireAdmin()\`), never only in the page.
+- Every admin call checks both locks on the server, never only in the page: Cloudflare Access's token and the role read fresh (server functions in \`src/server/admin.ts\`, \`requireAdmin\` for RPC). A new admin server function takes \`.middleware([adminCall])\` and starts with \`requireAdmin()\`.
+- Admin pages are browser-only (\`ssr: false\`): load server functions inside \`loader\`, put admin-only components in \`src/components/admin/\` (check:bundle keeps them out of visitors' files), and give each page \`errorComponent: AdminError\`.
 - Pages call the account server functions (\`src/server/account.ts\`); don't add Better Auth's browser client.
 - RPC procedures for a signed-in person use \`requireUser\` or \`requireAdmin\` (\`src/server/rpc/auth.ts\`): \`context.user\` is the caller, from the site's cookie or the app's Bearer token. Their answers are per person: POST only (\`POST_ONLY\`), never cached.
 - Sign-in is @jgb-solutions/kit's standard Better Auth setup (\`standardAuthOptions\` in \`src/server/auth/auth.ts\`). Settings live in the environment: \`BETTER_AUTH_SECRET\`, and \`SIGN_UP=off\` to close sign-up. No emails are sent (no confirmation, no reset link): a forgotten password is replaced by a passkey, or by an admin on \`/admin/users\`. The first admin signs up, then runs \`bun run admin:promote <username>\` (\`docs/ADMIN.md\`).
@@ -169,6 +171,51 @@ function addBetterAuth({
       warnings,
       'cloudflare.config.ts (E2E var)',
     )
+  // The first lock, Cloudflare Access: /admin's page loads answer 404 without its token, and test
+  // servers trust a throwaway key pair (e2e/cf-access.ts).
+  patch(
+    join(web, 'src/server.ts'),
+    (t) => {
+      if (t.includes('adminNotFound')) return t
+      const fetched = 'const response = await handler.fetch(request, { context: { nonce } })'
+      const marker = "from './server/private-pages'\n"
+      if (!t.includes(fetched) || !t.includes(marker)) return null
+      return t
+        .replace(marker, `${marker}import { adminNotFound } from './server/auth/admin-refusal-page'\n`)
+        .replace(fetched, 'const response = (await adminNotFound(request)) ?? (await handler.fetch(request, { context: { nonce } }))')
+    },
+    warnings,
+    'src/server.ts (404 for /admin without Cloudflare Access)',
+  )
+  patch(
+    join(web, 'playwright.config.ts'),
+    (t) => {
+      if (t.includes('e2eAccessServerEnv')) return t
+      const env = / {4}env: \{/.exec(t)
+      const marker = "from './e2e/env'\n"
+      if (!env || !t.includes(marker)) return null
+      return t
+        .replace(marker, `${marker}import { e2eAccessServerEnv } from './e2e/cf-access'\n`)
+        .replace(env[0], `${env[0]}\n      ...e2eAccessServerEnv(),`)
+    },
+    warnings,
+    'playwright.config.ts (Access test settings)',
+  )
+  if (cloudflare)
+    patch(
+      join(web, 'cloudflare.config.ts'),
+      (t) => {
+        if (t.includes('ACCESS_TEST_JWKS')) return t
+        const marker = "        E2E: e2e ? bindings.text('1') : undefined,\n"
+        if (!t.includes(marker)) return null
+        const vars = ['TEAM_DOMAIN', 'AUD', 'JWKS']
+          .map((name) => `        ACCESS_TEST_${name}: e2e ? bindings.text(process.env.ACCESS_TEST_${name} ?? '') : undefined,\n`)
+          .join('')
+        return t.replace(marker, `${marker}${vars}`)
+      },
+      warnings,
+      'cloudflare.config.ts (Access test settings)',
+    )
   const local = join(web, cloudflare ? '.dev.vars' : '.env.local')
   const existing = existsSync(local) ? readFileSync(local, 'utf8') : ''
   if (!existing.includes('BETTER_AUTH_SECRET=')) writeFileSync(local, `${existing}BETTER_AUTH_SECRET=${devSecret}\n`)
@@ -235,6 +282,8 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
     '@jgb-solutions/kit': fromCatalog(target, '@jgb-solutions/kit', KIT_VERSION),
     effect: EFFECT_VERSION,
   })
+  // Signs the E2E and local test tokens (e2e/cf-access.ts), and the unit tests': the version kit uses.
+  webPkg.devDependencies = sorted({ ...webPkg.devDependencies, jose: JOSE_VERSION })
   // The first admin (and any later one): the first admin signs up, then the maintainer runs admin:promote <username>.
   webPkg.scripts = { ...webPkg.scripts, 'admin:promote': 'bun scripts/admin-promote.ts' }
   writeJson(webPkgFile, webPkg)

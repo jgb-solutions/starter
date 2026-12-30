@@ -1,30 +1,52 @@
 import { BanUserSchema, ListUsersSchema, SetRoleSchema, UserIdSchema } from '@__APP_SLUG__/core/auth'
 import { isPlaceholderEmail } from '@jgb-solutions/kit/auth/rules'
-import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
-import { getRequestHeaders } from '@tanstack/react-start/server'
+import { createMiddleware, createServerFn, createServerOnlyFn } from '@tanstack/react-start'
+import { getRequestHeaders, setResponseHeader } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { count, countDistinct, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/db'
-import { adminFromSession } from './auth/admin-gate'
+import { ADMIN_REFUSED } from '../lib/admin-refusal'
+import { checkAdmin } from './auth/admin-gate'
 import { getAuth } from './auth/auth'
+import { passesAccess } from './auth/cf-access'
 import { ForbiddenError } from './errors'
 import { validate } from './validate'
 
 /**
- * The admin panel's server functions (website only: the mobile app doesn't get admin screens).
- * Every one checks the caller may open the panel; Better Auth's admin endpoints check their own
- * permissions again.
+ * The admin panel's server functions (website only: the mobile app doesn't get admin screens), called
+ * from the browser only. Every one checks both locks: Cloudflare Access's token and the account's role,
+ * read fresh (./auth/admin-gate.ts). Better Auth's admin endpoints check their own permissions again.
  */
 
 const PAGE_SIZE = 25
 
-const requireAdmin = createServerOnlyFn(async () => {
+const check = createServerOnlyFn(async () => {
+  setResponseHeader('cache-control', 'private, no-store')
   const headers = getRequestHeaders()
-  const session = await (await getAuth()).api.getSession({ headers })
-  const user = adminFromSession(session?.user)
-  if (!user) throw new ForbiddenError()
-  return { headers, user }
+  const accessOk = await passesAccess(headers)
+  const session = accessOk ? await (await getAuth()).api.getSession({ headers, query: { disableCookieCache: true } }) : null
+  return { headers, admin: checkAdmin(accessOk, session?.user) }
 })
+
+const requireAdmin = createServerOnlyFn(async () => {
+  const { headers, admin } = await check()
+  if (!admin.ok) throw new ForbiddenError(admin.refusal)
+  return { headers, user: admin.user }
+})
+
+/**
+ * In the browser: never follow a redirect. An identity proxy that answers a call with a redirect to its
+ * sign-in means the session ended, not that the connection failed.
+ */
+const adminCall = createMiddleware({ type: 'function' }).client(({ next }) =>
+  next({
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const response = await fetch(input, { ...init, redirect: 'manual' })
+      if (response.type === 'opaqueredirect') throw new Error(ADMIN_REFUSED.access)
+      return response
+    },
+  }),
+)
 
 async function adminAction(action: () => Promise<unknown>): Promise<{ ok: true } | { ok: false; message: string }> {
   try {
@@ -36,24 +58,32 @@ async function adminAction(action: () => Promise<unknown>): Promise<{ ok: true }
   }
 }
 
-export const getAdminOverview = createServerFn({ method: 'GET' }).handler(async () => {
-  await requireAdmin()
-  const db = await getDb()
-  // Three small counts, run together (the passkey one from its user_id index). A role column holds a
-  // comma-separated list ("user,admin": Better Auth's admin plugin and admin:promote both write it so),
-  // so the admin count looks for `admin` in the list, not for a column that equals it.
-  const [[users], [admins], [withPasskey]] = await Promise.all([
-    db.select({ n: count() }).from(schema.user),
-    db
-      .select({ n: count() })
-      .from(schema.user)
-      .where(sql`',' || replace(coalesce(${schema.user.role}, ''), ' ', '') || ',' LIKE '%,admin,%'`),
-    db.select({ n: countDistinct(schema.passkey.userId) }).from(schema.passkey),
-  ])
-  return { users: users.n, admins: admins.n, withPasskey: withPasskey.n }
-})
+/** For the panel's frame: who is asking, or which lock refused them. */
+export const enterAdmin = createServerFn({ method: 'GET' })
+  .middleware([adminCall])
+  .handler(async () => (await check()).admin)
+
+export const getAdminOverview = createServerFn({ method: 'GET' })
+  .middleware([adminCall])
+  .handler(async () => {
+    await requireAdmin()
+    const db = await getDb()
+    // Three small counts, run together (the passkey one from its user_id index). A role column holds a
+    // comma-separated list ("user,admin": Better Auth's admin plugin and admin:promote both write it so),
+    // so the admin count looks for `admin` in the list, not for a column that equals it.
+    const [[users], [admins], [withPasskey]] = await Promise.all([
+      db.select({ n: count() }).from(schema.user),
+      db
+        .select({ n: count() })
+        .from(schema.user)
+        .where(sql`',' || replace(coalesce(${schema.user.role}, ''), ' ', '') || ',' LIKE '%,admin,%'`),
+      db.select({ n: countDistinct(schema.passkey.userId) }).from(schema.passkey),
+    ])
+    return { users: users.n, admins: admins.n, withPasskey: withPasskey.n }
+  })
 
 export const listUsers = createServerFn({ method: 'GET' })
+  .middleware([adminCall])
   .validator(validate(ListUsersSchema))
   .handler(async ({ data }) => {
     const { headers } = await requireAdmin()
@@ -96,6 +126,7 @@ export const listUsers = createServerFn({ method: 'GET' })
   })
 
 export const setUserRole = createServerFn({ method: 'POST' })
+  .middleware([adminCall])
   .validator(validate(SetRoleSchema))
   .handler(async ({ data }) => {
     const { headers, user } = await requireAdmin()
@@ -104,6 +135,7 @@ export const setUserRole = createServerFn({ method: 'POST' })
   })
 
 export const banUser = createServerFn({ method: 'POST' })
+  .middleware([adminCall])
   .validator(validate(BanUserSchema))
   .handler(async ({ data }) => {
     const { headers, user } = await requireAdmin()
@@ -112,6 +144,7 @@ export const banUser = createServerFn({ method: 'POST' })
   })
 
 export const unbanUser = createServerFn({ method: 'POST' })
+  .middleware([adminCall])
   .validator(validate(UserIdSchema))
   .handler(async ({ data }) => {
     const { headers } = await requireAdmin()
@@ -131,6 +164,7 @@ function temporaryPassword(): string {
  * admin passes on privately, shown once. Their sessions end, so only the new password signs in.
  */
 export const setUserPassword = createServerFn({ method: 'POST' })
+  .middleware([adminCall])
   .validator(validate(UserIdSchema))
   .handler(async ({ data }): Promise<{ ok: true; password: string } | { ok: false; message: string }> => {
     const { headers, user } = await requireAdmin()
