@@ -1,14 +1,17 @@
 import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
-import { canOpenAdmin } from '@__APP_SLUG__/core/roles'
+import { AdminError } from '@/components/admin/AdminError'
+import { PageLoading } from '@/components/PageLoading'
 import { useAccountsT } from '@/lib/accounts-i18n'
 import { localeParams, useI18n } from '@/lib/i18n'
-import { getViewer } from '@/server/account'
 
 /**
- * The admin panel's frame. Only accounts with an admin-panel role get in (others see a 404, so the
- * panel doesn't advertise itself); the server functions check again on every call. Add the
- * project's own sections to ADMIN_NAV (a key of the accounts catalog, translated when shown) and as
- * files under routes/{-$locale}/_accounts/admin/.
+ * The admin panel's frame, in the browser only (`ssr: false`, which its pages inherit): the server
+ * renders only the spinner. `beforeLoad` chooses what to show (sign-in, a 404 so the panel doesn't
+ * advertise itself, or the panel); who may see or change anything is decided by the server, at every
+ * call (server/admin.ts: Cloudflare Access's token and the account's role). Server functions are
+ * imported as loaders run, never at the top of a route file: that would be part of every visitor's
+ * first download (check:bundle). Add the project's own sections to ADMIN_NAV (a key of the accounts
+ * catalog) and as files under routes/{-$locale}/_accounts/admin/.
  */
 export const ADMIN_NAV = [
   { to: '/{-$locale}/admin', label: 'admin.overview', exact: true },
@@ -16,20 +19,26 @@ export const ADMIN_NAV = [
 ] as const
 
 export const Route = createFileRoute('/{-$locale}/_accounts/admin')({
+  ssr: false,
   beforeLoad: async ({ location, context }) => {
-    const { user } = await getViewer()
-    if (!user) {
+    const { enterAdmin } = await import('@/server/admin')
+    const admin = await enterAdmin()
+    if (admin.ok) return { user: admin.user }
+    if (admin.refusal === 'admin-refused:session') {
       throw redirect({
         to: '/{-$locale}/sign-in',
         params: localeParams(context.i18n.locale),
         search: { redirect: location.href, reason: 'admin' },
       })
     }
-    if (!canOpenAdmin(user.role)) throw notFound()
-    return { user }
+    if (admin.refusal === 'admin-refused:role') throw notFound()
+    throw new Error(admin.refusal)
   },
   head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
   component: AdminLayout,
+  pendingComponent: PageLoading,
+  pendingMinMs: 0,
+  errorComponent: AdminError,
 })
 
 /** The admin sidebar around its pages. The root route already renders the page frame (`<Layout>`). */

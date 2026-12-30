@@ -98,6 +98,12 @@ export const accountsEs = defineCatalog<typeof accountsEn>()({
     unreachable: 'No se pudo conectar con {origin}. Revisa tu conexión e inténtalo de nuevo.',
   },
   admin: {
+    accessEnded: 'Su sesión de acceso ha terminado',
+    sessionEnded: 'Su sesión ha terminado',
+    endedBody: 'Vuelva a iniciar sesión para continuar.',
+    changeNotMade:
+      'El cambio no se hizo. Inicie sesión de nuevo en la pestaña nueva y vuelva a intentarlo aquí: no se pierde nada de esta página.',
+    signInAgain: 'Iniciar sesión de nuevo',
     title: 'Administración',
     overview: 'Resumen',
     users: 'Usuarios',

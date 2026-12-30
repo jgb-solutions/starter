@@ -8,15 +8,19 @@
  * - page: what one visit to one page downloads, the shell plus that page's chunks (and its parents');
  * - total: every JavaScript file in the build, a loose cap on growth.
  *
+ * And no visitor's page may get any of /admin's files, at first or after a click (admin-files.ts).
+ *
  * Pages come from TanStack Start's build manifest (each route's preloads), so a heavy library that
  * only one page imports shows on that page's line. The limits are the maintainer's (see BUDGET_KB): change
  * them only when the maintainer says so, in the change that explains why (docs/LESSONS.md).
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
+import { ADMIN_MODULE, adminLeaks, type BrowserFiles } from './admin-files'
 
 /**
  * Limit for every public app: 250 KB (gzipped). Shell, each
@@ -50,10 +54,11 @@ const BUILDS = [
 // A fresh build with the stand-ins, never a leftover one built with other settings.
 for (const dir of ['dist', '.output', '.cloudflare/output']) rmSync(join(APP, dir), { recursive: true, force: true })
 console.log('Building with the stand-in settings (VITE_SENTRY_DSN, VITE_CF_ANALYTICS_TOKEN)…')
+const madeOf = join(mkdtempSync(join(tmpdir(), 'bundle-')), 'files.json')
 // node:child_process, not Bun.spawnSync: on Cloudflare this folder has bun:test's types only.
 const built = spawnSync('bun', ['run', 'build'], {
   cwd: APP,
-  env: { ...process.env, ...STAND_IN_ENV },
+  env: { ...process.env, ...STAND_IN_ENV, BROWSER_FILES: madeOf },
   stdio: ['ignore', 'ignore', 'inherit'],
 })
 if (built.status !== 0) {
@@ -132,6 +137,17 @@ if (!routes?.__root__) {
   console.log(`  ${shellKb.toFixed(2).padStart(7)} KB  shell (every page)  ${room('the shell', shellKb, BUDGET_KB.shell)}`)
   if (shellKb > BUDGET_KB.shell)
     problems.push(`the shell (${[...shell].join(', ')}) is ${shellKb.toFixed(1)} KB, over its ${BUDGET_KB.shell} KB budget`)
+
+  const parts = JSON.parse(readFileSync(madeOf, 'utf8')) as BrowserFiles
+  const files = Object.fromEntries(Object.entries(parts).map(([file, modules]) => [file.replace(/^(.*\/)?assets\//, ''), modules]))
+  const isAdmin = (id: string) => /\/_accounts\/admin(\/|$)/.test(id)
+  if (Object.keys(routes).some(isAdmin)) {
+    const start = Object.keys(routes).flatMap((id) => (isAdmin(id) ? [] : preloadsOf(id)))
+    problems.push(...adminLeaks(files, start, closure))
+    // Measuring nothing would pass: the panel must be somewhere for the check to mean something.
+    if (!Object.values(files).some((modules) => Object.keys(modules).some((id) => ADMIN_MODULE.test(id))))
+      problems.push("no file holds anything of /admin's: this check no longer sees it")
+  }
 
   for (const id of Object.keys(routes).filter((id) => id !== '__root__' && preloadsOf(id).length)) {
     const own: string[] = []

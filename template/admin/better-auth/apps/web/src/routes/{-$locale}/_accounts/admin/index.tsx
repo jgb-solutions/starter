@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { AdminError } from '@/components/admin/AdminError'
 import { accountsOf, useAccountsT } from '@/lib/accounts-i18n'
 import { seo } from '@/lib/seo'
-import { getAdminOverview } from '@/server/admin'
 
 export const Route = createFileRoute('/{-$locale}/_accounts/admin/')({
-  loader: () => getAdminOverview(),
+  loader: async () => (await import('@/server/admin')).getAdminOverview(),
+  errorComponent: AdminError,
   head: ({ match }) => {
     const t = accountsOf(match.context.accounts)
     return seo({

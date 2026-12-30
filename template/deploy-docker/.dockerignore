@@ -13,3 +13,4 @@ apps/web/data
 .git
 .claude
 apps/mobile
+**/*.pem

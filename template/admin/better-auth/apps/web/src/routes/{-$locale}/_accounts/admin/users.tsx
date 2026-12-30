@@ -1,9 +1,12 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { isRole, ROLES } from '@__APP_SLUG__/core/roles'
+import { AdminError } from '@/components/admin/AdminError'
+import { EndedNotice } from '@/components/admin/EndedNotice'
 import { accountsOf, useAccountsT } from '@/lib/accounts-i18n'
+import { type AdminRefusal, refusalOf } from '@/lib/admin-refusal'
 import { seo } from '@/lib/seo'
-import { banUser, listUsers, setUserPassword, setUserRole, unbanUser } from '@/server/admin'
+import { banUser, setUserPassword, setUserRole, unbanUser } from '@/server/admin'
 
 type Search = { q?: string; page?: number }
 
@@ -16,7 +19,8 @@ export const Route = createFileRoute('/{-$locale}/_accounts/admin/users')({
     }
   },
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => listUsers({ data: { search: deps.q, page: deps.page ?? 1 } }),
+  loader: async ({ deps }) => (await import('@/server/admin')).listUsers({ data: { search: deps.q, page: deps.page ?? 1 } }),
+  errorComponent: AdminError,
   head: ({ match }) => {
     const t = accountsOf(match.context.accounts)
     return seo({
@@ -39,13 +43,23 @@ function Users() {
   const navigate = Route.useNavigate()
   const [message, setMessage] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [ended, setEnded] = useState<AdminRefusal | null>(null)
   const pages = Math.max(1, Math.ceil(total / pageSize))
 
   async function act(action: () => Promise<{ ok: true } | { ok: false; message: string }>) {
     setMessage(null)
     setNotice(null)
-    const result = await action()
-    if (!result.ok) setMessage(result.message)
+    setEnded(null)
+    try {
+      const result = await action()
+      if (!result.ok) setMessage(result.message)
+    } catch (error) {
+      // A session ended: say so and leave the page as it is (nothing typed is lost, nothing reloads).
+      const refusal = refusalOf(error)
+      if (!refusal) throw error
+      setEnded(refusal)
+      return
+    }
     await router.invalidate()
   }
 
@@ -69,6 +83,8 @@ function Users() {
           {t('admin.searchButton')}
         </button>
       </form>
+
+      {ended && <EndedNotice refusal={ended} />}
 
       {message && (
         <p role="alert" className="mb-4 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm">
@@ -97,7 +113,7 @@ function Users() {
               className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:items-center"
             >
               <div className="min-w-0">
-                <p className="font-semibold">{user.username}</p>
+                <p className="break-all font-semibold">{user.username}</p>
                 {user.email && <p className="break-all text-sm text-muted">{user.email}</p>}
                 <p className="text-xs text-muted">
                   {t('admin.joined')} {user.createdAt.slice(0, 10)}

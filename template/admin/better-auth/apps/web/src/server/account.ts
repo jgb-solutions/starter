@@ -44,8 +44,10 @@ export type Viewer = AuthUser<Role>
  * Server functions and the RPC router (src/server/rpc/auth.ts) both read it here. A suspended
  * account counts as signed out; an account's placeholder address is never shown (email: null).
  */
-export const currentViewer = createServerOnlyFn(async (): Promise<Viewer | null> => {
-  const session = await (await getAuth()).api.getSession({ headers: getRequestHeaders() })
+export const currentViewer = createServerOnlyFn(async (options?: { fresh: boolean }): Promise<Viewer | null> => {
+  const session = await (
+    await getAuth()
+  ).api.getSession({ headers: getRequestHeaders(), ...(options?.fresh ? { query: { disableCookieCache: true } } : {}) })
   return toAuthUser(session?.user, roleOf)
 })
 

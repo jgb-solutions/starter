@@ -47,8 +47,40 @@ Before changing sign-in, add Better Auth's official skills: `bunx skills add bet
 - Sign-in, sign-up, passkey and password-change requests are rate-limited per IP, counted in the database (serverless hosts keep no memory).
 - Better Auth only answers for the site's own hosts, whatever Host header a request sends.
 - Only the addresses that the pages and the phone app call are answered under `/api/auth`; the rest of the library is a 404 there (`/api/auth/get-session` too: a health check asks for `/api/health`). `openPaths` in `standardAuthOptions` opens another one.
-- The admin panel answers 404 to people without an admin role, and every admin server function checks again on the server. Banned accounts are signed out and treated as signed out.
+- The admin panel needs both locks (below), and every admin call checks both on the server. Banned accounts are signed out and treated as signed out.
 - Pages for one person (`/admin`, `/account`, `/sign-in`, `/sign-up`) and every page served to a signed-in visitor answer `private, no-store` (`src/server/private-pages.ts`), and so do per-person RPC answers.
+
+## The admin panel's two locks: Cloudflare Access and the role
+
+`/admin` opens only when **both** say yes:
+
+1. **Cloudflare Access**, in front of the site: it asks who you are before a request reaches the app, so a stolen or guessed app password alone opens nothing.
+2. **The account's admin role**, read fresh from the database: someone Access lets through still needs a role here, and a role taken away counts at once.
+
+Every admin call checks both on the server: Access only gates page loads of `/admin`, not the server functions the panel calls. Never open one of Better Auth's `/api/auth/admin/*` addresses (`openPaths`): it would skip the Access lock. Without the settings below, `/admin` answers 404 to everyone.
+
+### Create the Access application
+
+The site's domain must be on Cloudflare, proxied.
+
+1. Cloudflare dashboard → Zero Trust → Access controls → Applications → Add an application → Self-hosted.
+2. Name it, and add the panel's paths on your domain: `admin`, `fr/admin` and `es/admin` (one of each per language; what is under a path is included). Not the whole site.
+3. Add a policy, action **Allow**, naming exactly the people who run the site (their email addresses). No "everyone" rule.
+4. Pick the sign-in method and a session length. Keep "Cookie path attribute" **off**: the panel's calls go to other addresses on the same host and must carry the cookie.
+5. Save, then copy the application's **Audience (AUD) tag**, and your team domain (`<team>.cloudflareaccess.com`).
+6. Set both as **secrets**, so a deploy keeps them: `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`. On Cloudflare, `bunx cf workers secrets update ACCESS_AUD --worker <name>` (or the dashboard); elsewhere, your deploy platform's secret settings.
+
+Then open `/admin`: Access signs you in, and the app checks your role. `/admin` must be reachable only through Cloudflare for Access to stand in front of it; the app checks the token's signature either way.
+
+The mobile app has no Access token, so admin procedures over RPC (`requireAdmin`) refuse it.
+
+### On your own machine
+
+`bun scripts/access-dev.ts` (in `apps/web`) makes a throwaway key pair, writes its public half to your local env file and prints the cookie to set in the browser console. Restart `bun run dev`. Only the dev server and the E2E build trust these keys; which builds do is decided when the code is built, and a production build with any `ACCESS_TEST_*` setting lets nobody in.
+
+### When a session ends on an open page
+
+A page that can't load reloads once by itself (back through Access, or to sign-in), then says so with a button. A refused change reloads nothing: the page keeps what was typed, and the button signs in again in a new tab.
 
 ## A button that needs an account
 
@@ -65,7 +97,7 @@ Send signed-out visitors to sign in with a reason, and finish what they tapped o
 
 ## Adding an admin page
 
-Create `apps/web/src/routes/{-$locale}/_accounts/admin/<name>.tsx` (inside the guarded `/admin` frame; its words go in every accounts catalog), add it to `ADMIN_NAV` in `routes/{-$locale}/_accounts/admin.tsx` (a catalog key), and put its data in server functions that call `requireAdmin()` (see `server/admin.ts`). Add it to `SIGNED_IN` in `e2e/account-pages.spec.ts` for the accessibility and phone checks.
+Create `apps/web/src/routes/{-$locale}/_accounts/admin/<name>.tsx` (inside the guarded `/admin` frame, so it is browser-only; its words go in every accounts catalog), add it to `ADMIN_NAV` in `routes/{-$locale}/_accounts/admin.tsx` (a catalog key), and put its data in server functions that take `.middleware([adminCall])` and call `requireAdmin()` (see `server/admin.ts`). Import them inside the `loader`, never at the top of the route file; put admin-only components in `src/components/admin/`; give the route `errorComponent: AdminError`. Add it to `SIGNED_IN` in `e2e/account-pages.spec.ts` for the accessibility and phone checks.
 
 ## The mobile app
 

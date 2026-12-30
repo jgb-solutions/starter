@@ -10,7 +10,7 @@
  * (a reset link carries a one-time token), in every language (/fr/account, /es/sign-in…). Add any
  * such route here.
  */
-export const NEVER_CACHED = /^\/(?:[a-z]{2}\/)?(admin|account|sign-in|sign-up|forgot-password|reset-password)(\/|$)/
+export const NEVER_CACHED = /^\/(?:[a-z]{2}\/)?(admin|account|sign-in|sign-up|forgot-password|reset-password)(\/|$)/i
 
 /**
  * Cookies that mean a signed-in visitor: Better Auth's session token (its `__Secure-` name on
