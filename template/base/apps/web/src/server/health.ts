@@ -1,3 +1,5 @@
+import { messageOf } from './errors'
+
 /**
  * What /api/health answers (public pages never describe
  * the infrastructure).
@@ -32,7 +34,7 @@ async function timed(probe: Probe, timeoutMs: number): Promise<Check> {
     return {
       ok: false,
       ms: Math.round(performance.now() - started),
-      error: error instanceof Error ? error.message.slice(0, 120) : 'failed',
+      error: error instanceof Error ? messageOf(error).slice(0, 120) : 'failed',
     }
   } finally {
     clearTimeout(timer)

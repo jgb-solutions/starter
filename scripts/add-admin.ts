@@ -31,7 +31,7 @@ const SIMPLEWEBAUTHN_BROWSER_VERSION = '13.3.0'
  * @jgb-solutions/kit: Better Auth's standard setup (kit/auth), the same in every app. Workspaces take
  * it from the root catalog; this is the version added there when a project's catalog lacks it.
  */
-export const KIT_VERSION = '0.9.0-beta.38'
+export const KIT_VERSION = '0.9.0-beta.39'
 /** kit/auth runs on it, and asks for this exact version (an optional peer dependency of the kit). Server only. */
 const EFFECT_VERSION = '4.2.2'
 
@@ -255,7 +255,10 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
     (t) =>
       t.includes('class ForbiddenError')
         ? t
-        : `${t.trimEnd()}\n\n/** The caller is not signed in, or may not do this. */\nexport class ForbiddenError extends Error {\n  constructor(message = 'You are not allowed to do this.') {\n    super(message)\n    this.name = 'ForbiddenError'\n  }\n}\n`,
+        : // A project from before 2026-12-30: its errors.ts needs the template's (ForThePerson, forTheLog) first
+          !t.includes('class ForThePerson')
+          ? null
+          : `${t.trimEnd()}\n\n/** The caller is not signed in, or may not do this. */\nexport class ForbiddenError extends ForThePerson {\n  constructor(message = 'You are not allowed to do this.') {\n    super(message)\n    this.name = 'ForbiddenError'\n  }\n}\n`,
     warnings,
     'Errors',
   )

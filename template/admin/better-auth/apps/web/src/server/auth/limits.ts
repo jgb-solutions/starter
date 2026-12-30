@@ -3,6 +3,7 @@ import type { BetterAuthRateLimitStorage } from 'better-auth'
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm'
 import type { getDb } from '@/db'
 import { attempt } from '@/db/auth-schema'
+import { forTheLog } from '../errors'
 
 /**
  * Counts sign-in and sign-up tries in the app's own database, so every instance counts together: the
@@ -89,7 +90,7 @@ export function attemptLimits({ db, secret, now = Date.now, onlyMarked = () => f
       try {
         await finishedAttempts(database, at)
       } catch (error) {
-        console.error('sign-in limits: finished counts not deleted', error)
+        console.error('sign-in limits: finished counts not deleted:', forTheLog(error))
       }
     }
     if (row.count > max) return { allowed: false, retryAfter: Math.max(1, Math.ceil((row.endsAt - at) / 1000)) }
@@ -120,7 +121,7 @@ export function attemptLimits({ db, secret, now = Date.now, onlyMarked = () => f
           .set({ count: sql`${attempt.count} - 1` })
           .where(and(eq(attempt.key, key), gt(attempt.count, 0)))
     } catch (error) {
-      console.error('sign-in limits: a try was not given back', error)
+      console.error('sign-in limits: a try was not given back:', forTheLog(error))
     }
   }
 

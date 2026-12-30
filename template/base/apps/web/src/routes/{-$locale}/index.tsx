@@ -6,6 +6,7 @@ import { Icon } from '@/components/Icon'
 import { SectionHeading } from '@/components/SectionHeading'
 import { ShareButtons } from '@/components/ShareButtons'
 import { i18nOf, useI18n } from '@/lib/i18n'
+import { wordsOf } from '@/lib/plain-error'
 import { seo, website } from '@/lib/seo'
 import { addItem, listItems } from '@/server/items'
 
@@ -35,7 +36,7 @@ function Home() {
       setName('')
       await router.invalidate()
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('home.saveFailed'))
+      setError(wordsOf(err, t('home.saveFailed')))
     } finally {
       setSaving(false)
     }
