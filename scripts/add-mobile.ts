@@ -15,6 +15,7 @@ import { escapeFor } from './lib/escape'
 import { KIT_VERSION } from './add-admin'
 import { addMobileAccounts, hasMobileAndAccounts } from './lib/mobile-accounts'
 import { readStarter, withAddOn } from './lib/stacks'
+import { rulesPath } from './lib/rules'
 
 const ROOT = resolve(import.meta.dir, '..')
 const MOBILE = join(ROOT, 'template/mobile')
@@ -116,7 +117,7 @@ export function addMobile(projectDir: string, opts: { bundleId?: string; install
   writeJson(starterFile, withAddOn(readStarter(target), 'mobile'))
 
   // 4. Project rules: the app is set up now.
-  const rulesFile = join(target, 'CLAUDE.md')
+  const rulesFile = rulesPath(target)
   if (existsSync(rulesFile)) {
     const rules = readFileSync(rulesFile, 'utf8')
     writeFileSync(

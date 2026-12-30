@@ -69,7 +69,7 @@ Every project gets `docs/LESSONS.md` (and `docs/CLOUDFLARE.md` on Cloudflare): w
 - A local SQLite database with zero setup on both stacks (local D1, or a `bun:sqlite` file).
 - SEO on every page: `seo()` sets the title, description, canonical URL, Open Graph and X tags and JSON-LD; a browser test checks every page (one h1, unique titles and descriptions, sitemap). The project README has a launch checklist (domain, share image, Search Console, Bing, Google Business Profile).
 - Sharing: designed 1200×630 share images (`bun run share-images`) so links look great on WhatsApp and social media, and `<ShareButtons>` for WhatsApp, Facebook, X, Telegram, Pinterest, LinkedIn, email, copy link and the phone's share sheet.
-- `CLAUDE.md` with the project rules, and `AGENTS.md` pointing other coding agents (Codex, Cursor…) to it.
+- `AGENTS.md` with every project rule, for any coding agent; `CLAUDE.md` only imports it.
 - Security headers with a strict Content-Security-Policy, error reports to a Sentry-compatible server (such as Bugsink) through the app's own `/api/errors` (off until a DSN is set; `template/base/docs/ERRORS.md`), privacy-friendly analytics for the host, privacy policy page, sitemap, robots.txt, health check.
 - Tests: `bun test` unit tests, Playwright browser tests against a production build with axe accessibility checks and CSP-violation checks. ESLint, knip, TypeScript checked by `bun check`, formatting by `bun fmt`.
 - Bun's own tools everywhere in development: `bun test`, `bun check`, `bun fmt`, a dependency catalog, `bun ci` and `bun audit` in CI. On TanStack-on-Bun the site also runs on Bun in production. On Cloudflare Workers Bun is the toolchain only, and its runtime APIs stay out of request code.

@@ -19,6 +19,7 @@ import { addAdmin } from './add-admin'
 import { addMobile } from './add-mobile'
 import { addWorker } from './add-worker'
 import { escapeFor } from './lib/escape'
+import { mergeRules } from './lib/rules'
 import {
   describeSetup,
   layersFor,
@@ -132,9 +133,11 @@ export function createProject(opts: CreateOptions) {
   const label = describeSetup(setup)
 
   // 1. Collect files layer by layer (base, the stack, then the database…): a later layer's file
-  //    replaces an earlier one at the same path. package.variant.json files are kept aside.
+  //    replaces an earlier one at the same path. package.variant.json and AGENTS.variant.md files are
+  //    kept aside.
   const files = new Map<string, string>()
   const packageExtras = new Map<string, string[]>()
+  const ruleExtras: string[] = []
   for (const layer of layers) {
     const dir = join(TEMPLATE, layer)
     for (const path of readRemovals(dir)) {
@@ -143,7 +146,8 @@ export function createProject(opts: CreateOptions) {
     for (const file of walk(dir)) {
       const rel = relative(dir, file)
       if (rel === 'starter.remove.json') continue
-      if (basename(rel) === 'package.variant.json') {
+      if (rel === 'AGENTS.variant.md') ruleExtras.push(file)
+      else if (basename(rel) === 'package.variant.json') {
         const pkgRel = join(dirname(rel), 'package.json')
         packageExtras.set(pkgRel, [...(packageExtras.get(pkgRel) ?? []), file])
       } else files.set(rel, file)
@@ -157,6 +161,12 @@ export function createProject(opts: CreateOptions) {
     for (const extra of extras) pkg = mergePackage(pkg, JSON.parse(readFileSync(extra, 'utf8')))
     packages.set(pkgRel, pkg)
   }
+
+  // A layer's AGENTS.variant.md replaces the sections of the project rules it has its own version of.
+  const rules = ruleExtras.reduce(
+    (text, file) => mergeRules(text, readFileSync(file, 'utf8')),
+    readFileSync(files.get('AGENTS.md')!, 'utf8'),
+  )
 
   const fill = (text: string, file: string) =>
     text
@@ -182,6 +192,7 @@ export function createProject(opts: CreateOptions) {
     mkdirSync(dirname(dest), { recursive: true })
     written.push(out)
     if (packages.has(rel)) writeFileSync(dest, JSON.stringify(JSON.parse(fill(JSON.stringify(packages.get(rel)), rel)), null, 2) + '\n')
+    else if (rel === 'AGENTS.md') writeFileSync(dest, fill(rules, rel))
     else if (TEXT_FILE.test(basename(rel))) writeFileSync(dest, fill(readFileSync(src, 'utf8'), rel))
     else cpSync(src, dest)
   }

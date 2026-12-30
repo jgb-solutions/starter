@@ -3,7 +3,7 @@
 ![How __APP_NAME__ works](__APP_SLUG__-architecture.png)
 
 A one-page, comic-style map of how __APP_NAME__ runs. **This is the starter's placeholder: redraw it from the
-repo's real files before the first launch** (README, CLAUDE.md, docs/, the Dockerfile or cloudflare.config.ts,
+repo's real files before the first launch** (README, AGENTS.md, docs/, the Dockerfile or cloudflare.config.ts,
 `.github/workflows/`, `package.json` and the server entry). Facts only, from what is on `main` today.
 
 Panels to draw (fit them to the project):
