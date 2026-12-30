@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { forTheLog } from '@jgb-solutions/kit/log'
 import type { BetterAuthRateLimitStorage } from 'better-auth'
 import { and, eq, gt, inArray, lte, sql } from 'drizzle-orm'
 import type { getDb } from '@/db'
 import { attempt } from '@/db/auth-schema'
-import { forTheLog } from '../errors'
 
 /**
  * Counts sign-in and sign-up tries in the app's own database, so every instance counts together: the

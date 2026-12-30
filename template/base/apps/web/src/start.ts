@@ -1,6 +1,7 @@
+import { forTheLog } from '@jgb-solutions/kit/log'
 import { isNotFound, isRedirect } from '@tanstack/react-router'
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start'
-import { forTheLog, forThePage, isFault } from './server/errors'
+import { forThePage, isFault } from './server/errors'
 
 /**
  * Every server function's unexpected error: written in the server's log, where Start leaves no trace of it, while the browser gets one plain
