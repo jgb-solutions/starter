@@ -1,11 +1,11 @@
-import { onError } from '@orpc/server'
+import { logFaults, withoutAnswer } from '@jgb-solutions/kit/orpc'
 import { RPCHandler } from '@orpc/server/fetch'
 import { ResponseHeadersHandlerPlugin } from '@orpc/server/plugins'
 import { RPC_DEFAULT_ALLOW_METHODS } from '@orpc/server/standard'
 import { createFileRoute } from '@tanstack/react-router'
 import { rpcEdgeSeconds } from '@__APP_SLUG__/core/rpc/cache'
 import { RPC_PATH } from '@__APP_SLUG__/core/rpc/client'
-import { forTheLog, isFault } from '@/server/errors'
+import { isFault } from '@/server/errors'
 import { router } from '@/server/rpc/router'
 
 const handler = new RPCHandler(router, {
@@ -15,11 +15,9 @@ const handler = new RPCHandler(router, {
     method === 'GET' ? rpcEdgeSeconds(path) !== null : RPC_DEFAULT_ALLOW_METHODS.includes(method),
   // Lets procedures set response headers: the CDN cache ones (src/server/rpc/router.ts).
   plugins: [new ResponseHeadersHandlerPlugin()],
-  interceptors: [
-    onError((error) => {
-      if (isFault(error)) console.error('API call failed:', forTheLog(error))
-    }),
-  ],
+  // A fault is written in the log, without what people gave us. A client made with createRouterClient needs withoutAnswer too.
+  interceptors: [logFaults({ expected: (error) => !isFault(error) })],
+  clientInterceptors: [withoutAnswer],
 })
 
 /** Serves the RPC router at /api/rpc/*: cacheable reads as GET, the rest as POST. */

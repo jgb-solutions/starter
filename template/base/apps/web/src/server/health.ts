@@ -1,4 +1,4 @@
-import { messageOf } from './errors'
+import { forTheLog } from '@jgb-solutions/kit/log'
 
 /**
  * What /api/health answers (public pages never describe
@@ -34,7 +34,7 @@ async function timed(probe: Probe, timeoutMs: number): Promise<Check> {
     return {
       ok: false,
       ms: Math.round(performance.now() - started),
-      error: error instanceof Error ? messageOf(error).slice(0, 120) : 'failed',
+      error: forTheLog(error).split('\n')[0]?.slice(0, 120),
     }
   } finally {
     clearTimeout(timer)
