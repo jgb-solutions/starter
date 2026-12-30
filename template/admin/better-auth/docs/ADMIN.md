@@ -54,6 +54,7 @@ Before changing sign-in, add Better Auth's official skills: `bunx skills add bet
 - No emails: addresses aren't confirmed, and there's no reset link. A forgotten password is replaced by a passkey, or by an admin ("Set a new password" on `/admin/users`). An address is optional at sign-up; without one the account gets a placeholder that is never shown or mailed.
 - Nobody becomes admin by signing up: the first admin is promoted from the server (`admin:promote`), and `ADMIN_EMAILS` only counts for addresses Google confirmed.
 - Google joins an existing account only when that account's address is confirmed (made with Google): "merge only confirmed". Otherwise someone could sign up first with another person's address and a password they know.
+- A session never keeps the visitor's IP address or browser (`auth.ts`; the privacy page says so).
 - Tries are limited per visitor address and per account name, on the website's forms and on `/api/auth` alike (below).
 - Better Auth only answers for the site's own hosts, whatever Host header a request sends.
 - Only the addresses that the pages and the phone app call are answered under `/api/auth`; the rest of the library is a 404 there (`/api/auth/get-session` too: a health check asks for `/api/health`). `openPaths` in `standardAuthOptions` opens another one.
