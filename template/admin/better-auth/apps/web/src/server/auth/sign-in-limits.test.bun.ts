@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '@/db'
 import { attempt } from '@/db/auth-schema'
-import { ACCOUNT_RULE, attemptLimits, finishedAttempts } from './limits'
+import { ACCOUNT_RULE, attemptLimits, finishedAttempts, SHARE_RULE } from './limits'
 
 const file = join(tmpdir(), `attempts-${crypto.randomUUID()}.sqlite`)
 const db = openDatabase(file, 'drizzle')
@@ -70,11 +70,24 @@ describe('the try counter', () => {
     expect(await storage.consume('login:x|/sign-in', kits)).toEqual({ allowed: false, retryAfter: ACCOUNT_RULE.window })
   })
 
+  test('one address alone never spends all of an account’s tries', async () => {
+    const limits = instance()
+    const from = (address: string) =>
+      limits.during(
+        { marked: false, address },
+        () => false,
+        () => limits.storage.consume('login:x|/sign-in', rule),
+      )
+    for (let i = 0; i < SHARE_RULE.max; i++) expect((await from('203.0.113.5')).allowed).toBe(true)
+    for (let i = 0; i < 20; i++) expect((await from('203.0.113.5')).allowed).toBe(false)
+    expect((await from('203.0.113.6')).allowed).toBe(true)
+  })
+
   test('a right password gives its tries back, a wrong one keeps them', async () => {
     const limits = instance()
     const tryOnce = (right: boolean) =>
       limits.during(
-        false,
+        { marked: false, address: null },
         (ok: boolean) => ok,
         async () => ((await limits.storage.consume('a', rule)).allowed ? right : false),
       )

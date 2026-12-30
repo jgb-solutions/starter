@@ -4,6 +4,7 @@
  */
 import { expect, test } from './fixtures'
 import { freshUsername, signIn, signUpByApi, t } from './auth-helpers'
+import { BASE_URL } from './env'
 
 const address = () => `2001:db8:${Math.floor(Math.random() * 65_535).toString(16)}::1`
 const HERE = { 'x-e2e-address': address() }
@@ -47,4 +48,12 @@ test('wrong passwords are refused after a few, and the right one works after the
   await page.waitForTimeout(61_000)
   await attempt(owner, password)
   await page.waitForURL(/\/account$/)
+})
+
+test('another website cannot post to sign-in', async ({ request }) => {
+  const response = await request.post(`${BASE_URL}/api/auth/sign-in/username`, {
+    headers: { 'sec-fetch-site': 'cross-site', origin: 'https://elsewhere.example' },
+    data: { username: 'nobody', password: 'not-the-right-password' },
+  })
+  expect(response.status()).toBe(403)
 })

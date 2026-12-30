@@ -9,11 +9,12 @@ import { asVisitor } from './visitor'
  * address and by account (./limits.ts) before the password is checked.
  */
 export function formAccounts(request: Headers, peer: string | undefined) {
-  const { headers, marked } = asVisitor(request, peer)
+  const visitor = asVisitor(request, peer)
+  const { headers } = visitor
   const kit = authServer({ auth: getAuth, headers: () => headers, roleOf, canOpenAdmin, rateLimit: { storage: attempts.storage } })
   /** `tested`: the action checks a password, so a right one gives its tries back. */
   const counted = <T extends { ok: boolean }>(tested: boolean, work: () => Promise<T>) =>
-    attempts.during(marked, (result: T) => tested && result.ok, work)
+    attempts.during(visitor, (result: T) => tested && result.ok, work)
   return {
     signIn: (input: Parameters<typeof kit.signIn>[0]) => counted(true, () => kit.signIn(input)),
     /** Never given back: the limit is on how many accounts an address may make. */
