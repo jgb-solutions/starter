@@ -9,7 +9,12 @@ test('a page hears our own words for bad input and refusals, and one plain sente
     expect(isFault(error)).toBe(false)
     expect(forThePage(error)).toBe(error)
   }
-  for (const error of [new Error('no such table: items'), new ORPCError('INTERNAL_SERVER_ERROR', { message: 'no such table' }), 'gone', null]) {
+  for (const error of [
+    new Error('no such table: items'),
+    new ORPCError('INTERNAL_SERVER_ERROR', { message: 'no such table' }),
+    'gone',
+    null,
+  ]) {
     expect(isFault(error)).toBe(true)
     expect(said(forThePage(error))).toBe('Something went wrong.')
   }
