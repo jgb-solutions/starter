@@ -1,4 +1,5 @@
 import { Database } from 'bun:sqlite'
+import { withoutValues } from '@jgb-solutions/kit/db'
 import { drizzle } from 'drizzle-orm/bun-sqlite'
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator'
 import { mkdirSync } from 'node:fs'
@@ -27,7 +28,8 @@ export function openDatabase(path: string, migrationsFolder: string) {
   // In production: every statement timed, slow ones logged with their plan, file sizes reported
   // (src/platform/metrics.ts, served on METRICS_PORT).
   if (metricsOn) appMetrics.instrumentSqlite(sqlite, { db: 'app', path })
-  const db = drizzle(sqlite, { schema })
+  // A failed query's error says why, never the values it was asked with: it can end up in a log or an answer.
+  const db = withoutValues(drizzle(sqlite, { schema }))
   migrate(db, { migrationsFolder })
   optimizeOnOpen(sqlite)
   return db

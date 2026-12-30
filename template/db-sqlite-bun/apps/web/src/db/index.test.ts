@@ -2,8 +2,9 @@ import { describe, expect, spyOn, test } from 'bun:test'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inspect } from 'node:util'
 import type { SQLQueryBindings } from 'bun:sqlite'
-import { eq, fillPlaceholders, getTableColumns } from 'drizzle-orm'
+import { eq, fillPlaceholders, getTableColumns, sql } from 'drizzle-orm'
 import { addItem, LATEST_COUNT, listItems, prepareItemQueries } from '@/server/services/items'
 import { openDatabase, schema } from './index'
 import { closeDatabase, WAL_SIZE_LIMIT } from './sqlite-settings'
@@ -32,6 +33,14 @@ describe('database', () => {
     expect(await listItems(db)).toEqual({ total: 0, latest: [] })
     const { id } = await addItem(db, { name: 'First' })
     expect(await listItems(db)).toEqual({ total: 1, latest: [{ id, name: 'First' }] })
+  })
+
+  test('a failed query says why, never the values it was asked with', async () => {
+    const db = openDatabase(':memory:', 'drizzle')
+    const ask = async () => db.all(sql`select json_extract('{}', ${'maria@example.com'})`)
+    const failed = await ask().catch((error: unknown) => inspect(error))
+    expect(failed).toContain('JSON path')
+    expect(failed).not.toContain('maria')
   })
 
   test('the item counter follows every insert and delete', async () => {

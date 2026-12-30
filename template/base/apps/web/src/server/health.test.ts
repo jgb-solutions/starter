@@ -20,6 +20,13 @@ test('a required probe failing makes it not ok; an optional one only degraded', 
   expect(await checkHealth({}, [])).toMatchObject({ ok: true, degraded: false })
 })
 
+test('a failed query’s values stay out of the detail', async () => {
+  const failed = async () => {
+    throw new Error('Failed query: select ?\nparams: maria@example.com')
+  }
+  expect((await checkHealth({ database: failed }, ['database'])).checks.database?.error).toBe('Failed query: select ?')
+})
+
 test('a probe that hangs times out', async () => {
   const health = await checkHealth({ database: () => new Promise(() => undefined) }, ['database'], { timeoutMs: 20 })
   expect(health.checks.database).toMatchObject({ ok: false, error: 'timed out' })

@@ -2,7 +2,7 @@
  * Privacy rules for error reports (Sentry), shared by the website (browser and server) and the app.
  * Same as for analytics: no query strings or fragments (they can hold what someone typed into a
  * form), no cookies, no request headers besides the browser name, no timezone or language, no device
- * name, no console messages, nothing from admin pages beyond the bare error. Browser reports reach
+ * name, no values of a failed query, no console messages, nothing from admin pages beyond the bare error. Browser reports reach
  * the tracker through our own server (error-tunnel.ts), so it never sees a visitor's IP.
  */
 
@@ -17,7 +17,11 @@ export function stripQuery(url: string): string {
 
 type ReportRequest = { url?: string; query_string?: unknown; cookies?: unknown; data?: unknown; headers?: Record<string, string> }
 
-export function scrubEvent<E extends { request?: ReportRequest; contexts?: Record<string, unknown> }>(event: E): E {
+type Exceptions = { values?: { value?: string }[] }
+
+export function scrubEvent<E extends { request?: ReportRequest; contexts?: Record<string, unknown>; exception?: Exceptions }>(event: E): E {
+  // A failed query's message can end with the values it was asked with.
+  for (const one of event.exception?.values ?? []) if (one.value) one.value = one.value.replace(/\nparams: [^]*$/, '')
   // Timezone, locale and calendar: not needed to fix a bug, and they narrow down who someone is.
   if (event.contexts) delete event.contexts.culture
   // Phones can carry a name their owner chose ("Sam's Pixel"); the model is enough.

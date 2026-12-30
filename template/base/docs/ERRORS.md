@@ -6,7 +6,9 @@ Errors from the browser and the server go to an error tracker you host, such as 
 
 - **Browser:** the Sentry SDK (`src/lib/sentry-client.ts`, loaded lazily in production) posts to **our own** `/api/errors` (the SDK's `tunnel` option). The route (`src/routes/api/errors.ts` → `packages/core/src/error-tunnel.ts`) checks the envelope is for our project (same key and project id as `SENTRY_DSN`; anything else gets a 400, so it isn't an open proxy), caps its size (256 KB) and forwards it to the tracker. Same origin: no CSP entry, ad blockers don't drop it, and the visitor's IP never reaches the tracker.
 - **Server:** the SDK sends straight to `SENTRY_DSN` (`src/instrument.server.ts` on Bun, `src/server.ts` on Workers).
-- **Privacy:** the SDK collects nothing about the person (`dataCollection` in each `init`, the v11 replacement for `sendDefaultPii: false`), and `packages/core/src/error-scrub.ts` strips query strings, cookies, headers and console messages.
+- **Privacy:** the SDK collects nothing about the person (`dataCollection` in each `init`, the v11 replacement for `sendDefaultPii: false`), and `packages/core/src/error-scrub.ts` strips query strings, cookies, headers, console messages and the values of a failed query.
+- **What a page hears:** a server function's unexpected error goes to the server's log, and the browser gets one plain sentence (`src/start.ts`). Only our own words for bad input and refusals (`src/server/errors.ts`) reach it. So the browser's report of such an error says little: the detail is in the server's log.
+- **The database:** `getDb()` goes through `withoutValues` (`@jgb-solutions/kit/db`): a failed query's error has its SQL and the reason, not the values. It relies on Drizzle's insides, and throws when a new Drizzle moves them. In your own log lines, write `forTheLog(error)`, not the error itself.
 
 ## Setup per app
 
