@@ -17,6 +17,7 @@ import { randomBytes } from 'node:crypto'
 import { addMobileAccounts, hasMobileAndAccounts } from './lib/mobile-accounts'
 import { authFlag, readStarter, Refusal, type Setup, withAddOn } from './lib/stacks'
 import { fromCatalog } from './lib/catalog'
+import { rulesPath } from './lib/rules'
 
 const ROOT = resolve(import.meta.dir, '..')
 const ADMIN = join(ROOT, 'template/admin')
@@ -92,8 +93,7 @@ Added with the starter's \`add-admin.ts\`: Better Auth through \`@jgb-solutions/
 - Check roles on the server (server functions, \`requireAdmin()\`), never only in the page.
 - Pages call the account server functions (\`src/server/account.ts\`); don't add Better Auth's browser client.
 - RPC procedures for a signed-in person use \`requireUser\` or \`requireAdmin\` (\`src/server/rpc/auth.ts\`): \`context.user\` is the caller, from the site's cookie or the app's Bearer token. Their answers are per person: POST only (\`POST_ONLY\`), never cached.
-- Sign-in is @jgb-solutions/kit's standard Better Auth setup (\`standardAuthOptions\` in \`src/server/auth/auth.ts\`): a username or email with a password, and passkeys. Settings live in the environment: \`BETTER_AUTH_SECRET\` and \`SIGN_UP=off\` to close sign-up.
-- Sign-in: username or email with a password, passkeys, and Google sign-in when its keys are set; still no emails sent (no confirmation, no reset link). A forgotten password is replaced by a passkey, or by an admin on \`/admin/users\`. The first admin signs up, then runs \`bun run admin:promote <username>\` (\`docs/ADMIN.md\`).
+- Sign-in is @jgb-solutions/kit's standard Better Auth setup (\`standardAuthOptions\` in \`src/server/auth/auth.ts\`). Settings live in the environment: \`BETTER_AUTH_SECRET\`, and \`SIGN_UP=off\` to close sign-up. No emails are sent (no confirmation, no reset link): a forgotten password is replaced by a passkey, or by an admin on \`/admin/users\`. The first admin signs up, then runs \`bun run admin:promote <username>\` (\`docs/ADMIN.md\`).
 - Account and admin wording lives in the accounts catalogs (\`packages/core/src/messages/accounts/<language>.ts\`, English first, \`docs/I18N.md\`); error codes in \`packages/core/src/auth-text.ts\`. The pages are in every language (\`src/routes/{-$locale}/_accounts/\`).
 - New admin pages go under \`src/routes/{-$locale}/_accounts/admin/\`, in \`ADMIN_NAV\` (a catalog key), and in \`SIGNED_IN\` in \`e2e/account-pages.spec.ts\`.
 `
@@ -339,13 +339,13 @@ export function addAdmin(projectDir: string, opts: { install?: boolean; quiet?: 
 
   // 7. Project rules and the template record.
   patch(
-    join(target, 'CLAUDE.md'),
+    rulesPath(target),
     (t) => {
       const rules = t.replace(/^- Accounts and admin panel: not set up\b.*\n/m, '')
       return rules.includes('## Accounts and the admin panel') ? rules : `${rules.trimEnd()}\n${RULES_SECTION}`
     },
     warnings,
-    'CLAUDE.md',
+    'AGENTS.md',
   )
   writeJson(starterFile, withAddOn(starter, 'better-auth'))
 

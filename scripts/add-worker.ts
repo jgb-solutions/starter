@@ -10,13 +10,14 @@
  * It copies apps/worker (the Worker), packages/core/src/worker (the contract with `ping` and `kv`, and the
  * typed client) and apps/web/src/server/worker.ts (the server-only client, from WORKER_URL and
  * WORKER_SECRET), adds the CI job that deploys the Worker on main, and updates the project's
- * knip.json, .env.example, CLAUDE.md, README and .starter.json.
+ * knip.json, .env.example, AGENTS.md, README and .starter.json.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { readStarter, Refusal, withAddOn } from './lib/stacks'
+import { rulesPath } from './lib/rules'
 
 const ROOT = resolve(import.meta.dir, '..')
 const SOURCE = join(ROOT, 'template/worker')
@@ -93,7 +94,7 @@ WORKER_SECRET=
 const RULE =
   "- **Third-party data and Cloudflare's services go through the Worker** (`apps/worker`, the app's typed oRPC proxy to Cloudflare; `apps/worker/README.md`). Every call the server, jobs and scripts make to an outside source, and every use of a Cloudflare service (KV, R2, Queues, AI Gateway… through the Worker's bindings), is a procedure in `packages/core/src/worker/`, called through `workerClient()` (`apps/web/src/server/worker.ts`). Never `fetch` a third-party URL from the app itself, and never give the app its own Cloudflare API token."
 
-/** Rewrites the "add the Worker" rule in CLAUDE.md, or adds it after the settings line. */
+/** Rewrites the "add the Worker" rule in AGENTS.md, or adds it after the settings line. */
 export function withWorkerRule(rules: string): string {
   const existing = /^- \*\*Third-party data[^\n]*$/m
   if (existing.test(rules)) return rules.replace(existing, RULE)
@@ -166,7 +167,7 @@ export function addWorker(projectDir: string, opts: { install?: boolean; quiet?:
   }
 
   // 5. Project rules and docs.
-  const rulesFile = join(target, 'CLAUDE.md')
+  const rulesFile = rulesPath(target)
   if (existsSync(rulesFile)) writeFileSync(rulesFile, withWorkerRule(readFileSync(rulesFile, 'utf8')))
   const readmeFile = join(target, 'apps/web/README.md')
   if (existsSync(readmeFile)) {

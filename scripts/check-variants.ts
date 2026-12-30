@@ -24,6 +24,7 @@ import { addWorker } from './add-worker'
 import { createProject } from './create'
 import { CHECKS, failureOutput, findCheck, NIGHTLY_CHECKS, PULL_REQUEST_CHECKS } from './lib/checks'
 import { smokeImage } from './lib/image-smoke'
+import { rulesPath } from './lib/rules'
 
 const args = Bun.argv.slice(2)
 const skipE2e = args.includes('--skip-e2e')
@@ -175,8 +176,8 @@ for (const variant of variants) {
       // Accounts and /admin on top: the same checks again, browser tests included.
       try {
         addAdmin(target, { quiet: true })
-        if (readFileSync(join(target, 'CLAUDE.md'), 'utf8').includes('Accounts and admin panel: not set up'))
-          throw new Error('CLAUDE.md still says accounts are not set up')
+        if (readFileSync(rulesPath(target), 'utf8').includes('Accounts and admin panel: not set up'))
+          throw new Error('AGENTS.md still says accounts are not set up')
         console.log('  ✓ admin (Better Auth): added')
       } catch (error) {
         console.log(`  ✘ admin: add-admin\n${error instanceof Error ? error.message : error}`)
@@ -198,8 +199,8 @@ for (const variant of variants) {
         addWorker(target, { quiet: true })
         const ci = readFileSync(join(target, '.github/workflows/ci.yml'), 'utf8')
         if (!(Bun.YAML.parse(ci) as { jobs: Record<string, unknown> }).jobs.worker) throw new Error('ci.yml has no worker job')
-        if (!readFileSync(join(target, 'CLAUDE.md'), 'utf8').includes("Third-party data and Cloudflare's services go through the Worker"))
-          throw new Error('CLAUDE.md still asks to add the Worker')
+        if (!readFileSync(rulesPath(target), 'utf8').includes("Third-party data and Cloudflare's services go through the Worker"))
+          throw new Error('AGENTS.md still asks to add the Worker')
         console.log('  ✓ worker: added')
       } catch (error) {
         console.log(`  ✘ worker: add-worker\n${error instanceof Error ? error.message : error}`)
@@ -220,10 +221,10 @@ for (const variant of variants) {
       // the root checks (knip, bun fmt) passing.
       addMobile(target, { quiet: true })
       const appName = (JSON.parse(readFileSync(join(target, 'apps/mobile/app.json'), 'utf8')) as { expo: { name: string } }).expo.name
-      const rulesLeft = readFileSync(join(target, 'CLAUDE.md'), 'utf8').includes('Mobile app: not set up')
+      const rulesLeft = readFileSync(rulesPath(target), 'utf8').includes('Mobile app: not set up')
       if (appName !== `Check's "${variant}"` || rulesLeft) {
         console.log(
-          `  ✘ mobile: app name is ${JSON.stringify(appName)}${rulesLeft ? ', and CLAUDE.md still says the app is not set up' : ''}`,
+          `  ✘ mobile: app name is ${JSON.stringify(appName)}${rulesLeft ? ', and AGENTS.md still says the app is not set up' : ''}`,
         )
         failures.push(`${variant}: mobile setup`)
         continue
