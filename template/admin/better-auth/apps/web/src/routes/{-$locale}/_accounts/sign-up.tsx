@@ -98,7 +98,7 @@ function SignUp() {
           <p className="my-5 text-center text-xs uppercase tracking-widest text-muted">{t('signIn.or')}</p>
         </>
       )}
-      <form onSubmit={onSubmit} noValidate>
+      <form method="post" onSubmit={onSubmit} noValidate>
         <Field
           label={t('fields.username')}
           name="username"
