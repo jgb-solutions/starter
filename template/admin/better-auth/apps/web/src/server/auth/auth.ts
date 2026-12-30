@@ -63,14 +63,7 @@ async function createAuth() {
     // Must stay last: lets server functions that call auth.api set the session cookies.
     lastPlugin: tanstackStartCookies(),
   })
-  return betterAuth({
-    ...options,
-    databaseHooks: {
-      ...options.databaseHooks,
-      // Where and with what someone signed in is not our business, so it is never saved. The privacy page says so
-      session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) } },
-    },
-  })
+  return betterAuth(options)
 }
 
 let auth: ReturnType<typeof createAuth> | undefined

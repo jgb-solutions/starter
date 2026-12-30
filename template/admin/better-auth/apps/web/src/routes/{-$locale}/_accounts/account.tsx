@@ -182,7 +182,7 @@ function Account() {
         <h2 id="password" className="mb-3 text-lg font-bold">
           {t('account.changePassword')}
         </h2>
-        <form onSubmit={onChangePassword} noValidate>
+        <form method="post" onSubmit={onChangePassword} noValidate>
           <Field label={t('account.currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required />
           <Field
             label={t('fields.newPassword')}

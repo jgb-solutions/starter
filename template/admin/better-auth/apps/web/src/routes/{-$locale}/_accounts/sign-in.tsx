@@ -94,7 +94,7 @@ function SignIn() {
         onDone={async () => window.location.assign(afterSignIn(done, await finishPending(reason)))}
         onError={(code) => setError(authError(t, code))}
       />
-      <form onSubmit={onSubmit} noValidate>
+      <form method="post" onSubmit={onSubmit} noValidate>
         <Field label={t('fields.login')} name="login" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
         <Field label={t('fields.password')} name="password" type="password" autoComplete="current-password" required />
         <button type="submit" className="btn w-full" disabled={busy}>
