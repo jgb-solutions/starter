@@ -86,7 +86,7 @@ export const accountsEn = {
     USER_ALREADY_EXISTS: 'An account already uses this email. Sign in instead.',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'An account already uses this email. Sign in instead.',
     INVALID_PASSWORD: 'Your current password is wrong.',
-    TOO_MANY_REQUESTS: 'Too many tries. Wait a minute and try again.',
+    TOO_MANY_REQUESTS: 'Too many tries. Please wait a little and try again.',
     AUTH_CANCELLED: 'No passkey was used. Try again, or sign in with your password.',
     PASSKEY_NOT_FOUND: "This passkey isn't on any account here. Sign in with your password.",
     REAUTH_REQUIRED: 'For your safety, sign out, sign in again without a passkey, then remove this one within 5 minutes.',

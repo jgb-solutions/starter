@@ -8,7 +8,9 @@ import { SITE } from '@__APP_SLUG__/core/site'
 import { getDb } from '@/db'
 import * as authSchema from '@/db/auth-schema'
 import { ac, roles } from './access'
+import { attemptLimits } from './limits'
 import { passwordHashing } from './password'
+import { ADDRESS_HEADER } from './visitor'
 
 /**
  * Sign-in for the website and the mobile app: Better Auth, set up by @jgb-solutions/kit's standard
@@ -21,15 +23,26 @@ import { passwordHashing } from './password'
  *
  * The website signs in with a cookie; the mobile app sends `Authorization: Bearer <token>`, and both
  * reach the same session. Settings come from the environment on every stack: BETTER_AUTH_SECRET and
- * SIGN_UP (docs/ADMIN.md).
+ * SIGN_UP (docs/ADMIN.md). Every
+ * request reaching it goes through ./visitor.ts first, which says whose address it is.
  */
+/** Every try on a password or a new account, counted in the database (./limits.ts). */
+export const attempts = attemptLimits({
+  db: getDb,
+  secret: () => authSettings(process.env).secret,
+  // The E2E test server counts only the tests that ask for it: all others share one address.
+  onlyMarked: () => !authSettings(process.env).rateLimit,
+})
+
 async function createAuth() {
   const db = await getDb()
   return betterAuth(
     standardAuthOptions({
       appName: SITE.name,
       siteUrl: SITE.url,
-      settings: authSettings(process.env),
+      // Always on: what the E2E server skips is decided by the counter (above).
+      settings: { ...authSettings(process.env), rateLimit: true },
+      rateLimitStorage: attempts.storage,
       database: drizzleAdapter(db, { provider: '__AUTH_DB_PROVIDER__', schema: authSchema }),
       admin: { ac, roles, defaultRole: DEFAULT_ROLE, adminRoles: ['admin'] },
       // One query, for an account made without a username (it gets one from its name).
@@ -46,8 +59,8 @@ async function createAuth() {
       passkeyOrigin: 'request',
       // argon2id through Bun.password on TanStack-on-Bun; Better Auth's own scrypt on Workers (./password.ts).
       ...(passwordHashing ? { password: passwordHashing } : {}),
-      // The visitor's IP for rate limits: Cloudflare's header (in front of every stack), else the proxy's.
-      ipAddressHeaders: ['cf-connecting-ip', 'x-forwarded-for'],
+      // The visitor's IP, for rate limits and sessions: only the header ./visitor.ts writes, from what the host guarantees.
+      ipAddressHeaders: [ADDRESS_HEADER],
       // Must stay last: lets server functions that call auth.api set the session cookies.
       lastPlugin: tanstackStartCookies(),
     }),

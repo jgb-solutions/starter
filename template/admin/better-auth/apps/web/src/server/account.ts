@@ -7,13 +7,14 @@ import {
   SignUpSchema,
 } from '@__APP_SLUG__/core/auth'
 import { DEFAULT_LOCALE, isLocale, type Locale, localizedPath } from '@__APP_SLUG__/core/locales'
-import { placeholderEmail, type AuthUser } from '@jgb-solutions/kit/auth/rules'
+import type { AuthUser } from '@jgb-solutions/kit/auth/rules'
 import { authSettings, toAuthUser } from '@jgb-solutions/kit/auth'
 import { roleOf, type Role } from '@__APP_SLUG__/core/roles'
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start'
-import { getRequestHeaders } from '@tanstack/react-start/server'
+import { getRequestHeaders, getRequestIP } from '@tanstack/react-start/server'
 import { APIError } from 'better-auth/api'
 import { getAuth } from './auth/auth'
+import { formAccounts } from './auth/forms'
 import { ForbiddenError } from './errors'
 import { validate } from './validate'
 
@@ -54,29 +55,18 @@ export const currentViewer = createServerOnlyFn(async (options?: { fresh: boolea
 /** The signed-in person (or null). */
 export const getViewer = createServerFn({ method: 'GET' }).handler(async () => ({ user: await currentViewer() }))
 
+/** Sign-in, sign-up and the password change count each try (./auth/forms.ts). */
+const forms = () => formAccounts(getRequestHeaders(), getRequestIP())
+
 export const signIn = createServerFn({ method: 'POST' })
   .validator(validate(SignInSchema))
-  .handler(async ({ data }) =>
-    run(async () => {
-      const auth = await getAuth()
-      // A username or an email address: the same password either way.
-      return data.login.includes('@')
-        ? auth.api.signInEmail({ body: { email: data.login, password: data.password }, headers: getRequestHeaders() })
-        : auth.api.signInUsername({ body: { username: data.login, password: data.password }, headers: getRequestHeaders() })
-    }),
-  )
+  // A username or an email address: the same password either way.
+  .handler(async ({ data }) => forms().signIn({ login: data.login, password: data.password }))
 
 export const signUp = createServerFn({ method: 'POST' })
   .validator(validate(SignUpSchema))
-  .handler(async ({ data }) =>
-    run(async () =>
-      (await getAuth()).api.signUpEmail({
-        // Better Auth needs an address per account: without one, a placeholder that is never shown or mailed.
-        body: { name: data.username, username: data.username, email: data.email ?? placeholderEmail(), password: data.password },
-        headers: getRequestHeaders(),
-      }),
-    ),
-  )
+  // Without an address the account gets a placeholder that is never shown or mailed.
+  .handler(async ({ data }) => forms().signUp({ username: data.username, email: data.email, password: data.password }))
 
 export const signOut = createServerFn({ method: 'POST' }).handler(async () =>
   run(async () => (await getAuth()).api.signOut({ headers: getRequestHeaders() })),
@@ -85,14 +75,7 @@ export const signOut = createServerFn({ method: 'POST' }).handler(async () =>
 /** Changes the signed-in person's password and signs out their other devices. */
 export const changePassword = createServerFn({ method: 'POST' })
   .validator(validate(ChangePasswordSchema))
-  .handler(async ({ data }) =>
-    run(async () =>
-      (await getAuth()).api.changePassword({
-        body: { currentPassword: data.currentPassword, newPassword: data.password, revokeOtherSessions: true },
-        headers: getRequestHeaders(),
-      }),
-    ),
-  )
+  .handler(async ({ data }) => forms().changePassword({ currentPassword: data.currentPassword, newPassword: data.password }))
 
 /** A passkey as the account page shows it. */
 export type PasskeyRow = { id: string; name: string | null; createdAt: string }

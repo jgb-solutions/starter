@@ -80,7 +80,7 @@ export const accountsFr = defineCatalog<typeof accountsEn>()({
     USER_ALREADY_EXISTS: 'Un compte utilise déjà cet e-mail. Connectez-vous plutôt.',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Un compte utilise déjà cet e-mail. Connectez-vous plutôt.',
     INVALID_PASSWORD: 'Votre mot de passe actuel est incorrect.',
-    TOO_MANY_REQUESTS: 'Trop de tentatives. Attendez une minute et réessayez.',
+    TOO_MANY_REQUESTS: 'Trop de tentatives. Patientez un peu, puis réessayez.',
     AUTH_CANCELLED: 'Aucune clé d’accès n’a été utilisée. Réessayez, ou connectez-vous avec votre mot de passe.',
     PASSKEY_NOT_FOUND: 'Cette clé d’accès n’est associée à aucun compte ici. Connectez-vous avec votre mot de passe.',
     REAUTH_REQUIRED:

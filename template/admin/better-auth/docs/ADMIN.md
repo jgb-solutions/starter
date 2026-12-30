@@ -6,9 +6,10 @@ Added by the starter's `scripts/add-admin.ts` (or `--accounts` on `create.ts`). 
 
 | Where | What |
 | --- | --- |
-| `apps/web/src/server/auth/auth.ts` | Better Auth from the kit's `standardAuthOptions`: username or email with a password (hashed by `./password.ts`: argon2id with `Bun.password` on TanStack-on-Bun, Better Auth's scrypt on Workers), passkeys (`src/lib/passkey.ts` runs the browser half), Google when its keys are set, the admin plugin (roles, bans), the bearer plugin (the mobile app's token), rate limits in the database. Settings come from the environment through the kit's `authSettings` (unit-tested in the kit). |
+| `apps/web/src/server/auth/auth.ts` | Better Auth from the kit's `standardAuthOptions`: username or email with a password (hashed by `./password.ts`: argon2id with `Bun.password` on TanStack-on-Bun, Better Auth's scrypt on Workers), passkeys (`src/lib/passkey.ts` runs the browser half), Google when its keys are set, the admin plugin (roles, bans), the bearer plugin (the mobile app's token), rate limits counted in the database. Settings come from the environment through the kit's `authSettings` (unit-tested in the kit). |
 | `apps/web/scripts/admin-promote.ts` | `bun run admin:promote <username>`: makes an existing account an admin (the first admin, or any later one). |
-| `apps/web/src/db/auth-schema.ts` | Better Auth's tables, exported from `src/db/schema.ts`; the migration comes from `bun run db:generate`. |
+| `apps/web/src/server/auth/limits.ts`, `forms.ts`, `visitor.ts`, `client-address.ts` | The try counter, the website's sign-in, sign-up and password change through it, and whose address a request comes from (below). |
+| `apps/web/src/db/auth-schema.ts` | Better Auth's tables and the try counter's, exported from `src/db/schema.ts`; the migration comes from `bun run db:generate`. |
 | `apps/web/src/routes/api/auth/$.ts` | Better Auth's endpoints: passkeys (`/api/auth/passkey/*`), the mobile app's calls. |
 | `apps/web/src/server/account.ts` | `currentViewer()` and the server functions the sign-in, sign-up and account pages call: sign-in by username or email, sign-up, the password, passkeys, "Continue with Google" and "Connect Google". Pages ship no auth library to the browser. |
 | `apps/web/src/server/admin.ts` | The panel's server functions; each checks the caller's role. "Set a new password" gives someone who forgot theirs a random one, shown once to the admin, and signs them out everywhere. |
@@ -53,11 +54,22 @@ Before changing sign-in, add Better Auth's official skills: `bunx skills add bet
 - No emails: addresses aren't confirmed, and there's no reset link. A forgotten password is replaced by a passkey, or by an admin ("Set a new password" on `/admin/users`). An address is optional at sign-up; without one the account gets a placeholder that is never shown or mailed.
 - Nobody becomes admin by signing up: the first admin is promoted from the server (`admin:promote`), and `ADMIN_EMAILS` only counts for addresses Google confirmed.
 - Google joins an existing account only when that account's address is confirmed (made with Google): "merge only confirmed". Otherwise someone could sign up first with another person's address and a password they know.
-- Requests to `/api/auth` (passkeys, the phone app's sign-in and sign-up) are rate-limited per IP, counted in the database. The website's own forms call Better Auth on the server, where that limit doesn't run: only the kit's per-account limit on password attempts applies there, kept in memory. Count the forms' attempts by address in the database before an admin relies on a password.
+- Tries are limited per visitor address and per account name, on the website's forms and on `/api/auth` alike (below).
 - Better Auth only answers for the site's own hosts, whatever Host header a request sends.
 - Only the addresses that the pages and the phone app call are answered under `/api/auth`; the rest of the library is a 404 there (`/api/auth/get-session` too: a health check asks for `/api/health`). `openPaths` in `standardAuthOptions` opens another one.
 - Every admin call checks the role on the server (below). Banned accounts are signed out and treated as signed out.
 - Pages for one person (`/admin`, `/account`, `/sign-in`, `/sign-up`) and every page served to a signed-in visitor answer `private, no-store` (`src/server/private-pages.ts`), and so do per-person RPC answers.
+
+## Sign-in limits
+
+The website's sign-in, sign-up and password change, and everything under `/api/auth`, count each try **before** the password is checked, in the app's own database, so every instance counts together.
+
+- **What is counted:** tries per visitor address, and password tries per account name (a username or an address, wherever they come from). Only a keyed hash is stored, made with `BETTER_AUTH_SECRET`; finished counts are deleted as new ones start.
+- **Right passwords cost nothing:** a sign-in or password change that works gives its tries back. New accounts stay counted.
+- **A stranger can't shut an owner out for long:** one address runs into its own limit first, and can only spend part of an account's tries. Someone using several addresses can spend them all, a short window at a time, and keep doing so: password sign-in to that account is unreliable while they do (a passkey or Google still works). That is the price of slowing down guessing. A username and its email address are counted apart.
+- **When the database can't be written,** the try is refused (the page says something went wrong) and no password is checked. A sign-in writes its session there, so it couldn't have worked anyway.
+- **Whose address:** on Cloudflare Workers, `CF-Connecting-IP`, which Cloudflare sets. On your own server, the proxy's `X-Forwarded-For` (its last address), and `CF-Connecting-IP` only when that address is one of Cloudflare's; a connection straight from the internet is its own address. Headers a visitor can set are never believed. If another proxy sits between Cloudflare and the server (a tunnel in front of Traefik), tell that proxy to pass the forwarded address on, or every visitor counts as one. Keep the server reachable only through Cloudflare if you use it, and prefer a tunnel or [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/): a Cloudflare Worker that calls your server directly comes from a Cloudflare address too, and can [name any visitor](https://developers.cloudflare.com/fundamentals/reference/http-headers/). The per-account limit holds either way.
+- The limits themselves are in `src/server/auth/limits.ts` and the kit's `RATE_LIMIT_RULES`. A new form that tests a password goes through `forms.ts`.
 
 ## The admin panel's lock: the role
 

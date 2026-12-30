@@ -80,7 +80,7 @@ export const accountsEs = defineCatalog<typeof accountsEn>()({
     USER_ALREADY_EXISTS: 'Ya hay una cuenta con este correo electrónico. Inicia sesión en su lugar.',
     USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'Ya hay una cuenta con este correo electrónico. Inicia sesión en su lugar.',
     INVALID_PASSWORD: 'Tu contraseña actual es incorrecta.',
-    TOO_MANY_REQUESTS: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
+    TOO_MANY_REQUESTS: 'Demasiados intentos. Espera un poco e inténtalo de nuevo.',
     AUTH_CANCELLED: 'No se usó ninguna llave de acceso. Inténtalo de nuevo o inicia sesión con tu contraseña.',
     PASSKEY_NOT_FOUND: 'Esta llave de acceso no pertenece a ninguna cuenta aquí. Inicia sesión con tu contraseña.',
     REAUTH_REQUIRED: 'Por tu seguridad, cierra la sesión, vuelve a entrar sin llave de acceso y quita esta en los 5 minutos siguientes.',
