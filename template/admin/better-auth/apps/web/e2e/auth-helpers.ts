@@ -11,6 +11,12 @@ export const t = createTranslator('en', accountsEn)
 
 let adminReady: Promise<void> | undefined
 
+/** An existing account made an admin the way the maintainer does it (scripts/admin-promote.ts). */
+export function promoteByScript(username: string): void {
+  const promote = spawnSync('bun', ['scripts/admin-promote.ts', username, ...E2E_ADMIN.promote], { encoding: 'utf8' })
+  if (promote.status !== 0) throw new Error(`admin:promote failed: ${promote.stderr}${promote.stdout}`)
+}
+
 /**
  * Makes sure the E2E admin exists: signs it up through Better Auth's API, then makes it admin with
  * admin:promote, the script the maintainer runs for the first admin (scripts/admin-promote.ts), against the
@@ -20,8 +26,7 @@ let adminReady: Promise<void> | undefined
 export function ensureAdmin(): Promise<void> {
   adminReady ??= (async () => {
     await signUpByApi({ username: E2E_ADMIN.username, email: E2E_ADMIN.email, password: E2E_ADMIN.password })
-    const promote = spawnSync('bun', ['scripts/admin-promote.ts', E2E_ADMIN.username, ...E2E_ADMIN.promote], { encoding: 'utf8' })
-    if (promote.status !== 0) throw new Error(`admin:promote failed: ${promote.stderr}${promote.stdout}`)
+    promoteByScript(E2E_ADMIN.username)
   })()
   return adminReady
 }

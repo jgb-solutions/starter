@@ -1,4 +1,5 @@
 import { BanUserSchema, ListUsersSchema, SetRoleSchema, UserIdSchema } from '@__APP_SLUG__/core/auth'
+import { roleOf } from '@__APP_SLUG__/core/roles'
 import { isPlaceholderEmail } from '@jgb-solutions/kit/auth/rules'
 import { createMiddleware, createServerFn, createServerOnlyFn } from '@tanstack/react-start'
 import { getRequestHeaders, setResponseHeader } from '@tanstack/react-start/server'
@@ -118,7 +119,8 @@ export const listUsers = createServerFn({ method: 'GET' })
           u.name,
         // Placeholder addresses (accounts made without one) are never shown.
         email: isPlaceholderEmail(u.email) ? null : u.email,
-        role: u.role ?? 'user',
+        // One role to show: a promoted account's column holds a list ("user,admin").
+        role: roleOf(u.role),
         banned: Boolean(u.banned),
         createdAt: new Date(u.createdAt).toISOString(),
       })),
