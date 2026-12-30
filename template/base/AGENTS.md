@@ -28,9 +28,9 @@ Every page must look, read and work like a professional product, on desktop and 
 
 ## Server side: one logic layer, two doors
 
-**Which rule decides for a new app.** The framework's own calls (TanStack Start server functions, SvelteKit load functions) build public pages. An app gets its own separate API only when it has a website and two or more other clients. Effect is for servers, APIs and backends, with its typed client for phone, TV and server-to-server callers; it isn't for tiny apps.
+**Which rule decides for a new app.** The framework's own calls (TanStack Start server functions, SvelteKit load functions) build public pages. A website with one phone app needs no separate API: the phone app calls the website's own typed router. An app gets its own API, deployed on its own, only when it has a website and two or more other clients (a phone app and a TV app, for example). Effect is for servers, APIs and backends, with its typed client for phone, TV and server-to-server callers; it isn't for tiny apps.
 
-**What the template ships today** is described below: server functions plus an oRPC v2 router at `/api/rpc`, and no Effect. Keep that code consistent while it's there; where "every feature gets both doors" disagrees with the rule above, the rule above decides.
+**What the template ships today** is described below: server functions plus an oRPC v2 router at `/api/rpc`, and no Effect. That is the right setup for a website, with or without one phone app.
 
 Every project is a monorepo that may get a mobile app (`apps/mobile`, Expo), so the server is built for both from day one:
 
