@@ -10,9 +10,17 @@ function setting(name: string): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
 
-/** HEALTH_TOKEN (a Worker secret) unlocks the detail; the release is this Worker version's id. */
+/**
+ * HEALTH_TOKEN (a Worker secret) unlocks the detail; the release is this Worker version's id. The
+ * public commit is written into the build (vite.config.ts), from Workers Builds.
+ */
 export const healthSettings = () => {
   const metadata: unknown = Reflect.get(env, 'CF_VERSION_METADATA')
   const id: unknown = metadata && typeof metadata === 'object' ? Reflect.get(metadata, 'id') : undefined
-  return { token: setting('HEALTH_TOKEN'), version: typeof id === 'string' ? id : null }
+  const commit: unknown = import.meta.env.BUILD_COMMIT
+  return {
+    token: setting('HEALTH_TOKEN'),
+    version: typeof id === 'string' ? id : null,
+    commit: typeof commit === 'string' && commit ? commit : null,
+  }
 }

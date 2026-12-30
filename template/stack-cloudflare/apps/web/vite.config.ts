@@ -25,6 +25,12 @@ export default defineConfig({
         define: { 'import.meta.env.TEST_BUILD': JSON.stringify(command === 'serve' || process.env.E2E === '1') },
       }),
     },
+    // The commit this build was made from, for /api/health: Workers Builds sets WORKERS_CI_COMMIT_SHA.
+    // Empty on a machine (`bun run deploy` by hand), where the deploy check can't match.
+    {
+      name: 'build-commit',
+      config: () => ({ define: { 'import.meta.env.BUILD_COMMIT': JSON.stringify(process.env.WORKERS_CI_COMMIT_SHA ?? '') } }),
+    },
     // For scripts/check-bundle-size.ts: which of our modules went into each of the browser's files.
     {
       name: 'browser-files',

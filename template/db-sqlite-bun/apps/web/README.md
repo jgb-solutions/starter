@@ -47,7 +47,9 @@ One-time setup:
 
 A deploy runs only from main's latest CI run.
 
-**Roll back:** in the Application, set the image to `<user>/__APP_SLUG__:<full sha>` of the last good commit, then Save and Deploy. Set it back to `:latest` once a fix is merged.
+**A deploy is done** only when the `deploy` job has seen the live `/api/health` answer the new commit and the home page, an inner page, a 404 and the sitemap answer as they should. Set the repository variable `SITE_URL` to check another address than `SITE.url`; a firewall in front of the site must let GitHub's runners in.
+
+**Roll back:** Actions → **Rollback** (`docs/RUNBOOK.md`: what it can't undo, and the migration rule).
 
 After every deploy, check the live site (`bun run seo:live`).
 

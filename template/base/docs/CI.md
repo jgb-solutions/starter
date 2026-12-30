@@ -12,7 +12,8 @@ Public repositories should keep GitHub's hosted runners: a pull request from any
 
 ## Fast pipelines
 
-- `check`, `e2e` and (TanStack-on-Bun) `image` start together. `image` pushes only `:<sha>`; the `deploy` job `needs` every test job and the image, then points `:latest` at that image (`docker buildx imagetools create`, no rebuild) and calls Dokploy's hook. A red test never moves `:latest` and never deploys. On pull requests `deploy` is a dry run, so the job graph shows the gate.
+- `check`, `e2e` and (TanStack-on-Bun) `image` start together. `image` pushes only `:<sha>`; the `deploy` job `needs` every test job and the image, then points `:latest` at that image (`docker buildx imagetools create`, no rebuild) and calls Dokploy's hook. A red test never moves `:latest` and never deploys. The job then waits until the live site answers as the new commit and its pages load (`apps/web/scripts/verify-deploy.ts`), and tags the image `:live-<sha>` for the Rollback workflow. On pull requests `deploy` is a dry run, so the job graph shows the gate.
+- TanStack-on-Cloudflare: Workers Builds deploys, and `.github/workflows/verify.yml` runs the same check (on once `VERIFY_DEPLOY` is `true`).
 - The Worker's deploy job (add-worker) needs `check` and `e2e` too.
 - The image's layers are cached on Docker Hub (`:buildcache`, `mode=max`); pull requests log in to read it. Bun's download cache is a BuildKit cache mount in the Dockerfile.
 - Playwright runs one worker per core in CI (`workers: '100%'`).

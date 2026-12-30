@@ -8,8 +8,9 @@ export const platformProbes: Record<string, Probe> = {
   },
 }
 
-/** HEALTH_TOKEN unlocks the detail; the release is the image's commit (GIT_SHA). */
+/** HEALTH_TOKEN unlocks the detail; the release and the public commit are the image's (GIT_SHA). */
 export const healthSettings = () => ({
   token: process.env.HEALTH_TOKEN || undefined,
   version: process.env.GIT_SHA || null,
+  commit: process.env.GIT_SHA || null,
 })

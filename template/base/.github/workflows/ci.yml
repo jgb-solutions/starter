@@ -12,6 +12,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['*.md', 'docs/**', 'branding/**', '.claude/**', '.vscode/**', '.gitignore', 'LICENSE']
 
+# The workflow's token only reads the code.
+permissions:
+  contents: read
+
 # Time limits: a job waits for a free runner slot inside its first step, and that wait
 # counts against the job's limit. So each job's limit is a 60-minute safety net, and the real limits sit
 # on the steps that can hang: build 5, browser tests 12, image 15, Worker deploy 5.

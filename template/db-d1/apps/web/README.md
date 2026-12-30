@@ -29,6 +29,7 @@ Before the first deploy, read `docs/CLOUDFLARE.md`: plan limits, custom domains 
 3. `bun run db:migrate` (applies migrations to the production D1).
 4. Deploy from GitHub with **Workers Builds** (the Worker → Settings → Builds → Connect): root directory `/`, build command `bun run build --filter=./apps/web`, deploy command `cd apps/web && bun run db:migrate && bunx cf deploy --prebuilt`, non-production branches `cd apps/web && bunx cf previews deploy`, and the build variable `NODE_VERSION` = `26`. From then on, merging to `main` deploys; `bun run deploy` is only for the very first deploy or an emergency.
 5. Optional: error reports (`SENTRY_DSN` and the `ERRORS_ACCESS_*` Worker secrets, see `docs/ERRORS.md`), and at build time `VITE_SENTRY_DSN` and `VITE_CF_ANALYTICS_TOKEN` (see `.env.example`).
+6. Set the repository variable `VERIFY_DEPLOY` = `true` (and `SITE_URL` only if it differs from `SITE.url`): from then on each push to `main` is checked live. Verify, roll back and restore: `docs/RUNBOOK.md`.
 
 ## Server rendering
 
