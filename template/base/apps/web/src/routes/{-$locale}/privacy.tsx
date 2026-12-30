@@ -38,7 +38,9 @@ function Privacy() {
         <p>{t('privacy.rights')}</p>
         <h2 className="text-xl font-bold pt-4">{t('privacy.contactHeading')}</h2>
         <p>
-          <a href={`mailto:${SITE.contact}`}>{SITE.contact}</a>
+          <a href={`mailto:${SITE.contact}`} className="underline underline-offset-4">
+            {SITE.contact}
+          </a>
         </p>
       </article>
     </>
